@@ -1,0 +1,5 @@
+# Lexical declarations do not select the default start symbol.
+<identifier> ::= /[a-zA-Z_][a-zA-Z_0-9]*/
+<integer> ::= /[0-9]+/
+<program> ::= <declaration> <program> | E
+<declaration> ::= "int" <identifier> "=" <integer> ";"

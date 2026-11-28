@@ -1,0 +1,46 @@
+# Simple C-like language
+
+<program> ::= <declaration> <program> | E
+
+<declaration> ::= <type> <identifier> <declaration-tail>
+
+<declaration-tail> ::= ";"
+                     | "=" <expression> ";"
+                     | "(" <parameters> ")" <block>
+
+<type> ::= "int" | "void"
+
+<parameters> ::= <parameter> <parameter-tail> | E
+
+<parameter> ::= <type> <identifier>
+
+<parameter-tail> ::= "," <parameter> <parameter-tail> | E
+
+<block> ::= "{" <statements> "}"
+
+<statements> ::= <statement> <statements> | E
+
+<statement> ::= <type> <identifier> <local-declaration-tail>
+              | <identifier> "=" <expression> ";"
+              | "return" <expression> ";"
+
+<local-declaration-tail> ::= ";"
+                           | "=" <expression> ";"
+
+<expression> ::= <primary> <expression-tail>
+
+<expression-tail> ::= "+" <primary> <expression-tail>
+                    | "-" <primary> <expression-tail>
+                    | E
+
+<primary> ::= <integer>
+            | <identifier>
+            | "(" <expression> ")"
+
+<identifier> ::= /[a-zA-Z_][a-zA-Z_0-9]*/
+
+<integer> ::= /[0-9]+/
+
+%ignore /\/\/[^\n]*/
+
+%ignore /\/\*[\s\S]*?\*\//

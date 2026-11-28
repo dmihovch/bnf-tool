@@ -1,0 +1,209 @@
+"""Argument parsing, command dispatch, and Unix exit status ownership.
+
+Help and version commands work in this scaffold. Domain command handlers are
+explicit stubs. See ``docs/implementation/cli.md`` for their implementation.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Sequence
+from enum import IntEnum
+from pathlib import Path
+
+from bnf_workbench import __version__
+from bnf_workbench.diagnostics import (
+    DiagnosticCategory,
+    WorkbenchError,
+    format_diagnostic,
+)
+from bnf_workbench.generator import DEFAULT_COUNT, DEFAULT_MAX_DEPTH, GenerationOptions
+
+
+class ExitStatus(IntEnum):
+    """Stable command exit statuses shared by installed and module entry points."""
+
+    SUCCESS = 0
+    INPUT_REJECTED = 1
+    INVALID_GRAMMAR_OR_USAGE = 2
+    OPERATION_FAILED = 3
+
+
+class CommandArguments(argparse.Namespace):
+    """Typed destinations populated exclusively by build_argument_parser."""
+
+    command: str
+    grammar_path: Path
+    start_symbol: str | None
+    input_path: Path | None
+    input_text: str | None
+    count: int
+    seed: int | None
+    max_depth: int
+
+
+def _positive_integer(value: str) -> int:
+    """Parse a positive count or depth with argparse usage-error semantics."""
+    try:
+        number = int(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("must be a positive integer") from error
+    if number < 1:
+        raise argparse.ArgumentTypeError("must be a positive integer")
+    return number
+
+
+def build_argument_parser() -> argparse.ArgumentParser:
+    """Define the four commands and validate mutually exclusive input sources."""
+    argument_parser = argparse.ArgumentParser(
+        prog="bnf",
+        description="Write, validate, test, and generate traditional BNF inputs.",
+        epilog="Development scaffold: grammar operations are not implemented yet.",
+    )
+    argument_parser.add_argument("--version", action="version", version=f"bnf {__version__}")
+    argument_parser.set_defaults(
+        start_symbol=None,
+        input_path=None,
+        input_text=None,
+        count=DEFAULT_COUNT,
+        seed=None,
+        max_depth=DEFAULT_MAX_DEPTH,
+    )
+    commands = argument_parser.add_subparsers(dest="command", required=True)
+    descriptions: tuple[tuple[str, str], ...] = (
+        ("check", "Validate a grammar definition."),
+        ("test", "Test a file, a string, stdin, or interactive input."),
+        ("generate", "Generate inputs verified against a grammar."),
+        ("tree", "Display a concrete parse tree."),
+    )
+    for command, description in descriptions:
+        subcommand = commands.add_parser(command, help=description, description=description)
+        subcommand.add_argument("grammar_path", type=Path, metavar="GRAMMAR")
+        subcommand.add_argument("--start", dest="start_symbol", metavar="RULE")
+        if command in {"test", "tree"}:
+            inputs = subcommand.add_mutually_exclusive_group(required=command == "tree")
+            inputs.add_argument(
+                "input_path", type=Path, nargs="?", metavar="INPUT", help="File, or - for stdin."
+            )
+            inputs.add_argument("--string", dest="input_text", metavar="TEXT")
+        if command == "generate":
+            subcommand.add_argument("--count", type=_positive_integer, default=DEFAULT_COUNT)
+            subcommand.add_argument("--seed", type=int)
+            subcommand.add_argument(
+                "--max-depth", type=_positive_integer, default=DEFAULT_MAX_DEPTH
+            )
+    return argument_parser
+
+
+def run_check(grammar_path: Path, *, start_symbol: str | None = None) -> ExitStatus:
+    """Load and validate one grammar, then print its summary and warnings.
+
+    Raises:
+        NotImplementedError: Until the check command is implemented.
+    """
+    raise NotImplementedError(
+        "Grammar checking is not implemented; see docs/implementation/cli.md."
+    )
+
+
+def run_test(
+    grammar_path: Path,
+    *,
+    input_path: Path | None = None,
+    input_text: str | None = None,
+    start_symbol: str | None = None,
+) -> ExitStatus:
+    """Test one complete source, or launch the REPL when neither source is set.
+
+    A Path of '-' selects stdin. An empty input_text is a supplied empty input.
+
+    Raises:
+        NotImplementedError: Until the test command is implemented.
+    """
+    raise NotImplementedError("Input testing is not implemented; see docs/implementation/cli.md.")
+
+
+def run_generate(
+    grammar_path: Path,
+    options: GenerationOptions,
+    *,
+    start_symbol: str | None = None,
+) -> ExitStatus:
+    """Write verified generated sources to stdout without informational text.
+
+    Raises:
+        NotImplementedError: Until the generate command is implemented.
+    """
+    raise NotImplementedError("Generation is not implemented; see docs/implementation/cli.md.")
+
+
+def run_tree(
+    grammar_path: Path,
+    *,
+    input_path: Path | None = None,
+    input_text: str | None = None,
+    start_symbol: str | None = None,
+) -> ExitStatus:
+    """Parse exactly one file, string, or stdin buffer and print its tree.
+
+    Raises:
+        NotImplementedError: Until the tree command is implemented.
+    """
+    raise NotImplementedError("Tree display is not implemented; see docs/implementation/cli.md.")
+
+
+def main(arguments: Sequence[str] | None = None) -> int:
+    """Dispatch arguments and translate expected failures into Unix statuses.
+
+    None reads sys.argv. Argparse raises SystemExit for help, version, and
+    invalid usage. Unimplemented commands emit a message and return status 3.
+    Unexpected programming exceptions remain visible during development.
+    """
+    parsed_arguments = CommandArguments()
+    build_argument_parser().parse_args(arguments, namespace=parsed_arguments)
+    try:
+        match parsed_arguments.command:
+            case "check":
+                return run_check(
+                    parsed_arguments.grammar_path, start_symbol=parsed_arguments.start_symbol
+                )
+            case "test":
+                return run_test(
+                    parsed_arguments.grammar_path,
+                    input_path=parsed_arguments.input_path,
+                    input_text=parsed_arguments.input_text,
+                    start_symbol=parsed_arguments.start_symbol,
+                )
+            case "generate":
+                options = GenerationOptions(
+                    count=parsed_arguments.count,
+                    max_depth=parsed_arguments.max_depth,
+                    seed=parsed_arguments.seed,
+                )
+                return run_generate(
+                    parsed_arguments.grammar_path,
+                    options,
+                    start_symbol=parsed_arguments.start_symbol,
+                )
+            case "tree":
+                return run_tree(
+                    parsed_arguments.grammar_path,
+                    input_path=parsed_arguments.input_path,
+                    input_text=parsed_arguments.input_text,
+                    start_symbol=parsed_arguments.start_symbol,
+                )
+            case _:
+                raise AssertionError("Argparse accepted an unknown command.")
+    except NotImplementedError as error:
+        print(f"bnf: {error}", file=sys.stderr)
+        return ExitStatus.OPERATION_FAILED
+    except WorkbenchError as error:
+        print(format_diagnostic(error.diagnostic), file=sys.stderr)
+        match error.diagnostic.category:
+            case DiagnosticCategory.GRAMMAR:
+                return ExitStatus.INVALID_GRAMMAR_OR_USAGE
+            case DiagnosticCategory.LEXICAL | DiagnosticCategory.SYNTAX:
+                return ExitStatus.INPUT_REJECTED
+            case _:
+                return ExitStatus.OPERATION_FAILED

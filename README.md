@@ -1,0 +1,97 @@
+# BNF Workbench
+
+BNF Workbench is a Python 3.11+ command-line project for traditional BNF grammars,
+independent lexical analysis, Earley parsing, and bounded random input generation.
+The installed executable is `bnf`. Runtime operations are designed to work offline.
+
+## Current status
+
+This revision is the project foundation. Packaging, argument parsing, `bnf --help`,
+subcommand help, and `bnf --version` work. Shared contracts are defined with typed
+records. Grammar validation, tokenization, parsing, generation, tree formatting,
+and interactive operation are explicit `NotImplementedError` stubs.
+
+Invoking a domain command currently writes an implementation notice to stderr
+and exits with status 3. No grammar or source input is reported as valid.
+
+## Development installation
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e '.[dev]'
+bnf --help
+python -m bnf_workbench --version
+```
+
+Runtime dependencies are Lark 1.3.1, Prompt Toolkit 3.0.53, and Exrex 0.12.0.
+Development dependencies include pytest, mypy, Ruff, and the Python build frontend.
+All direct dependency versions are pinned in `pyproject.toml`.
+
+`requirements-dev.lock` records the complete dependency snapshot installed on
+Linux with Python 3.12.3. To reproduce that snapshot:
+
+```bash
+python -m pip install -r requirements-dev.lock
+python -m pip install --no-build-isolation --no-deps -e '.[dev]'
+```
+
+Installation requires available package distributions. Application commands must
+not access the network. A wheelhouse can supply dependencies for offline installs.
+
+## Checks
+
+```bash
+python -m pytest
+python -m mypy
+python -m ruff check .
+python -m ruff format --check .
+python -m pip check
+python -m build --no-isolation
+```
+
+The current tests cover foundation contracts, command-line wiring, and the
+selected dependency interfaces. They do not certify unimplemented domain features.
+Python 3.11 is the configured language and type-checking minimum. Local execution
+was verified on Python 3.12.3; additional interpreter versions require CI coverage.
+
+## Implementation entry points
+
+- [Implementation plan](IMPLEMENTATION_PLAN.md) defines task order, parallel
+  assignments, agent communication and integration checkpoints.
+- [Architecture](docs/architecture.md) defines ownership and dependencies.
+- [Data contracts](docs/contracts.md) defines records, invariants, and failures.
+- [Implementation guides](docs/implementation/README.md) assigns each concern an
+  independent implementation contract and acceptance tests.
+- [Full specification](docs/specification.md) preserves the supplied requirements.
+- [Examples](examples/) contains target grammars and the reference C-like source.
+
+An implementing agent needs the assigned module guide, the data contracts, and
+the public signatures of imported records. Each guide identifies those imports
+and states the behavior required at its boundaries.
+
+## Planned commands
+
+```bash
+bnf check examples/simple_c.bnf
+bnf test examples/simple_c.bnf examples/program.c
+bnf test examples/arithmetic.bnf --string '10 + (20 - 5)'
+bnf test examples/simple_c.bnf - < examples/program.c
+bnf test examples/simple_c.bnf
+bnf generate examples/simple_c.bnf --start expression --count 10 --seed 42
+bnf tree examples/simple_c.bnf --start expression --string '10 + (20 - 5)'
+```
+
+These operations remain pending. `test` without input will launch interactive
+mode. Bare and angle-bracketed start names will be accepted. Generation will emit
+only source text; multiple results will be separated by a blank line, which is
+intended for human inspection and does not provide machine-readable framing.
+
+## Scope and license
+
+The first release supports the four specified commands and traditional BNF with
+regex lexical definitions. EBNF, semantic analysis, AST construction, grammar
+imports, plugin systems, servers, and graphical interfaces are outside scope.
+
+A project license has not been selected. No `LICENSE` file is included in this
+foundation revision. Dependency licenses remain attached to their distributions.

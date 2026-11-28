@@ -1,0 +1,8 @@
+# Left-recursive arithmetic with explicit BNF grouping.
+<expression> ::= <expression> "+" <term>
+               | <expression> "-" <term>
+               | <term>
+<term> ::= <term> "*" <primary>
+         | <primary>
+<primary> ::= <integer> | "(" <expression> ")"
+<integer> ::= /[0-9]+/

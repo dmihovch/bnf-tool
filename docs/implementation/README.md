@@ -1,0 +1,36 @@
+# Implementation guides
+
+Each guide states the owned concern, imported contracts, public interfaces,
+algorithm, failure behavior, and acceptance tests. Domain bodies remain stubs.
+Implement the assigned concern and preserve its boundaries.
+
+The [top-level implementation plan](../../IMPLEMENTATION_PLAN.md) defines task
+dependencies, parallel assignments, file ownership, agent communication and
+integration checkpoints.
+
+| Guide | Implementation file | Dependencies (records or behavior) |
+| --- | --- | --- |
+| [Source coordinates](source.md) | `source.py` | None |
+| [Diagnostics](diagnostics.md) | `diagnostics.py` | Source coordinates |
+| [Grammar model and validation](grammar.md) | `grammar.py` | Source and diagnostics |
+| [BNF frontend](grammar_parser.md) | `grammar_parser.py` | Grammar record definitions |
+| [Independent lexer](lexer.md) | `lexer.py` | Validated grammar |
+| [Concrete trees](tree.md) | `tree.py` | Token record definitions |
+| [Earley parser](parser.md) | `parser.py` | Lexer and validated grammar |
+| [Random generation](generator.md) | `generator.py` | Parser and grammar analysis |
+| [Interactive testing](repl.md) | `repl.py` | Frontend, parser, generator, renderers |
+| [CLI](cli.md) | `cli.py`, `__main__.py` | Domain APIs; help is already implemented |
+| [Packaging and verification](packaging-testing.md) | `pyproject.toml`, tests, examples | All implemented concerns for release |
+
+Source coordinates, frontend preparation, validation and tree rendering can
+begin against existing records. Diagnostic rendering requires source indexing.
+Lexer integration requires source indexing and validation. Parser integration
+then enables generation and REPL work in parallel. Complete CLI handlers as their
+dependencies become available. The plan distinguishes preparation from accepted
+integration and assigns one writer to shared CLI files.
+
+Shared invariants are defined in [contracts](../contracts.md). Each guide repeats
+the subset required by its concern. The supplied full requirements remain in
+[the specification](../specification.md). Current foundation tests must continue
+passing as behavioral tests are added. Remove each implemented function's
+`NotImplementedError` documentation and body together.
