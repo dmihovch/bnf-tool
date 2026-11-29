@@ -1,125 +1,97 @@
 # Bounded random generation
 
-## Owned concern
+## Public interface
 
-Implement `src/bnf_workbench/generator.py`. Public boundaries are
-`generate_inputs(CompiledParser, GenerationOptions) -> tuple[str, ...]` and
-`serialize_tokens(tuple[str, ...], WhitespaceMode) -> str`. Expand the shared BNF
-representation, generate lexical matches with Exrex, and verify every returned
-source with the real parser. No semantic validation or fuzzing framework is in
-scope.
+`generate_inputs(parser, GenerationOptions(count=1, max_depth=20, seed=None))`
+returns a tuple of exactly `count` strings or raises `GenerationError`. The
+generator verifies each candidate with the supplied `CompiledParser.parse`
+using a `SourceText` named `<generated>`. A failed request raises before any
+of the accepted samples can be returned to the CLI or REPL.
 
-## Imported contracts
+`serialize_tokens(lexemes, whitespace)` joins lexemes with one ASCII space in
+ignore mode and concatenates them in significant mode. It preserves characters
+inside lexemes. An empty tuple serializes to empty text.
 
-`CompiledParser.grammar` is a `ValidatedGrammar` containing the selected bare
-start name, ordered rules, and `RuleAnalysis` for each rule. A syntactic rule
-has ordered alternatives; each alternative has references/literals; an empty
-symbol tuple is epsilon. Lexical rules have original Python regex expressions.
-`parser.lexer.lexical_rules` supplies compiled regexes for validation.
+## Expansion and sampling
 
-`RuleAnalysis.minimum_depth` is None for unproductive rules. Otherwise it counts
-maximum rule applications along the shortest terminating derivation path. A
-lexical, epsilon, or literal-only rule has depth 1. A syntactic rule referencing
-a lexical rule needs at least depth 2. Nullable rules derive zero tokens.
+- The generator indexes V1 minimum depths and BNF rules by original name.
+  It rejects a depth smaller than the selected start's minimum before
+  initializing randomness.
+- A work stack visits symbols in source order. At each syntactic rule it
+  selects from declaration-ordered alternatives whose references can all
+  terminate within the remaining path depth. Each named application, including
+  a lexical rule or epsilon production, consumes one level. Epsilon emits
+  zero lexemes.
+- A request-local `Random` controls both alternative selection and Exrex 0.12.0
+  sampling. Equal seeds reproduce full batches with equal grammar, options
+  and dependency versions.
+- The Exrex adapter exchanges random state for one call to `getone`, captures
+  both output streams, advances the request state, and restores the process
+  state on success or failure. The adapter assumes single-threaded use.
+- The generator checks each sampled lexeme against the production lexer's
+  compiled regex using `fullmatch` and requires a nonempty value.
+- Regex preflight bounds the supported Exrex operations before allocation.
+  It accounts for concatenation, alternation, bounded sampling of repetitions,
+  class construction, captures and backreference length. Exrex supports
+  literal and wildcard operations, its defined categories and character
+  classes, and sampling with zero-width anchors. Python assertions,
+  conditionals, atomic groups and possessive quantifiers may compile for
+  parsing and receive a generator diagnostic when selected.
 
-`GenerationOptions(count=1, max_depth=20, seed=None)` is already implemented and
-rejects nonpositive count/depth. A seed controls both grammar choices and Exrex
-sampling. `CompiledParser.parse(SourceText)` returns only on full acceptance and
-raises `LexicalError` or `InputSyntaxError` for candidate rejection.
+## Limits and diagnostics
 
-Return exactly `count` verified source strings. Expected inability to produce the
-batch raises `GenerationError` with a rule or limit explanation. Never return a
-partial batch or mark a rejected candidate as valid.
+| Boundary | Limit |
+| --- | --- |
+| Candidate attempts | 100 per requested result |
+| Named rule applications | 10,000 per candidate |
+| Emitted lexemes | 10,000 per candidate |
+| Serialized characters, including inserted spaces | 1,000,000 per candidate |
+| Regex sampling work | 2,000,000 units per candidate |
+| Regex repetition range | Up to 20 possible counts, starting at the regex minimum |
 
-## Expansion and termination
+Regex preflight uses conservative upper bounds for sampled length and work.
+A fixed giant repetition, repeated zero-width operation or large character
+range can fail before Exrex runs. The generator tries fresh expansions after
+budget failures, unsupported or invalid samples, and production lexical or
+syntax rejections.
 
-1. Index rules and analysis by original name once per generation request.
-2. Reject a start whose minimum depth exceeds `options.max_depth` before drawing
-   random choices. Validation already rejects a nonproductive selected start.
-3. Use a dedicated `random.Random(options.seed)` for the whole requested batch.
-   Do not iterate unordered sets when choosing alternatives or character sets.
-4. Expand rule applications using an explicit work stack, tracking remaining
-   depth on each path. Rule application consumes one depth level; literals and
-   epsilon do not consume an additional named-rule level.
-5. Before choosing an alternative, retain only alternatives whose every
-   referenced rule can terminate within the remaining child depth. An empty
-   alternative emits nothing. Unproductive alternatives are never selected.
-6. Choose among eligible alternatives in original order using the random source.
-   Emit literal values directly and sample lexical references through Exrex.
-7. Count total expansions, emitted tokens, and emitted characters independently
-   of depth. A binary recursive rule can grow extensively at a shallow depth.
+| Diagnostic code | Condition |
+| --- | --- |
+| `generation.max_depth` | The start requires more rule levels than requested. |
+| `generation.expansion_limit`, `generation.token_limit`, `generation.character_limit`, `generation.regex_work_limit` | The candidate exceeds a named resource budget. |
+| `generation.unsupported_regex` | Preflight or Exrex cannot handle the selected lexical pattern. |
+| `generation.invalid_lexeme` | Exrex returns an empty or nonmatching value. |
+| `generation.attempt_limit` | The final attempt failed production lexer or parser verification. |
 
-Use named private constants for initial safety budgets: 100 attempts per requested
-result, 10,000 rule expansions per candidate, 10,000 emitted tokens per candidate,
-1,000,000 emitted characters per candidate, and regex repetition range limit 20.
-Check budgets before allocating or expanding beyond them. Reaching a budget can
-reject a candidate and retry within the finite attempt limit. Exhaustion raises a
-diagnostic naming the exhausted limit. These are internal limits, not new flags.
+An exhausted result reports its position in the batch and the final rejection
+reason. Preflight and sampling failures retain the lexical rule name and
+regex span. An attempt limit after parser rejection uses the start rule's
+grammar span. The generator writes no output.
 
-## Exrex integration
+## Verification
 
-Use the installed Exrex 0.12.0 public `getone(expression, limit=...)` interface.
-The upstream [Exrex repository](https://github.com/asciimoo/exrex) documents random
-regex generation. Inspection of the pinned local source shows that getone uses
-module-level Python random functions and can print unsupported-operation text.
-There is no public parameter for passing an independent Random instance.
+Initial base `06c83186841d8f47622d25d507bb96e2b63838ee`.
+Accepted P1 base `58f5a3eeb112f0fd1a515ad9e69aba7cd38e4ff9`.
 
-Isolate one lexical-generation call in a private adapter:
+| Command | Interpreter | Result |
+| --- | --- | --- |
+| `python -m pytest` | Project `.venv`, Python 3.12.3 | 371 passed, including 40 generator tests |
+| `python -m mypy` | Project `.venv`, Python 3.12.3 | No issues in 23 source files |
+| `python -m ruff check .` | Project `.venv`, Python 3.12.3 | Passed |
+| `python -m ruff format --check .` | Project `.venv`, Python 3.12.3 | 41 files already formatted |
+| `python -m pytest` | Project `.venv/py311`, Python 3.11.14 | 371 passed |
 
-- Save the process-wide random state.
-- Install the request's Random state into the process-wide generator.
-- Capture Exrex stdout and stderr while generating one value with a finite limit.
-- Copy the advanced random state back into the request's Random instance.
-- Restore the original process-wide state in a `finally` block, including errors.
-- Treat unsupported-operation output or expected unsupported-pattern exceptions
-  as a `GenerationError` naming the lexical rule, without leaking captured text
-  into generated stdout.
+Tests reparse 150 generated strings from each of `arithmetic.bnf`,
+`declarations.bnf`, and `simple_c.bnf` with the production parser. Other cases
+cover seeded batches, random-state restoration, the depth boundary, a
+1,200-rule derivation, recursive grammars, unproductive branches, epsilon,
+lexical starts, allocator bounds, an unsupported regex accepted by the parser,
+keyword collisions, ignored patterns, significant whitespace and rejected
+batches.
 
-This scoped state exchange assumes the current single-threaded application.
-Concurrent generation requires a separate design; do not add threads or global
-monkeypatches now. Test random-state restoration on success and failure.
+## Deferred work
 
-Validate each sampled value with the original compiled regex using `fullmatch`.
-Reject empty values and values exceeding character budgets. Anchors, assertions,
-and advanced Python constructs may be accepted for parsing while Exrex cannot
-generate them faithfully. Provide a rule-specific generation diagnostic; do not
-reject such grammar definitions solely because generation is unsupported.
-
-Exrex's repetition `limit` bounds the sampled range of counts; it is not a total
-output-size bound. A fixed huge quantifier still requires explicit character and
-pattern-cost protection before materializing an excessive lexical value. Inspect
-and constrain the supported generation subset or reject requests whose bounds
-cannot fit the candidate budget. Do not silently truncate generated lexemes.
-
-## Serialization and verification
-
-In IGNORE mode, `serialize_tokens` joins lexemes with one ASCII space. In
-SIGNIFICANT mode, concatenate them exactly. An empty lexeme tuple produces empty
-text. Do not pretty-print, normalize token interiors, or insert ignored comments.
-
-Create `SourceText(candidate, name="<generated>")` and call the same
-`CompiledParser.parse` used for user inputs. This check is mandatory for every
-candidate, including epsilon and lexical starts. Keyword collisions, longest
-matches, ignored patterns, and significant-whitespace boundaries can invalidate
-a syntactic derivation after serialization. Retry rejected candidates using the
-finite attempt budget. Do not treat derivation success alone as acceptance.
-
-Accumulate accepted candidates and return only after the requested batch is
-complete. The CLI owns blank-line separators and stdout. Generation emits no
-progress text, informational banners, or diagnostic prints.
-
-## Required tests
-
-Create `tests/test_generator.py`. Verify deterministic batches with equal seeds,
-different seeds producing variation for a varied grammar, global random-state
-restoration, lexical fullmatch checks, explicit epsilon, lexical starts, minimum
-depth boundaries, left/right/mutual recursion termination, unproductive branches,
-expansion and size budgets, unsupported regexes, fixed large repetitions,
-keyword collisions, ignored-pattern interference, significant whitespace, and
-impossible requests exhausting attempts.
-
-Generate at least several hundred accepted samples across the example grammars
-and reparse each with the production parser in the tests. Assert the exact count
-and that injected parser rejections never escape as accepted strings. Include
-an unproductive start rejected by validation before generation. Test `count=1`
-and multi-result formatting through CLI integration separately.
+I1 owns CLI and REPL output formatting, status handling and command dispatch.
+Q1 owns integrated acceptance and distribution verification. Concurrent
+generation falls outside the current single-threaded design. The G1 handoff
+has no unresolved check failures.
