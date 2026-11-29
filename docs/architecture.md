@@ -9,12 +9,15 @@ indexing and logical line retrieval are implemented. The BNF frontend loads
 UTF-8 grammar files and parses their structure into grammar records with original
 source spans. Grammar validation checks names, references, regex progress and
 start productivity. It computes per-rule nullability and minimum derivation
-depth and warns about unreachable rules. The domain command handlers remain
-stubs. `main` reports the scaffold condition with exit status 3.
+depth and warns about unreachable rules. The independent lexer classifies
+complete source buffers and retains exact token spans. Diagnostic and tree
+renderers format their records as plain text. The domain command handlers
+remain stubs. `main` reports the scaffold condition with exit status 3.
 
-Tests cover source indexing, BNF grammar parsing, semantic validation, the
-foundation, and one dependency compatibility seam. Input lexing, Earley parsing,
-generation, and interactive testing remain pending.
+Tests cover source indexing, BNF grammar parsing, semantic validation,
+tokenization, diagnostic and tree rendering, the foundation, and a dependency
+compatibility seam. Earley parsing, generation, and interactive testing remain
+pending.
 
 ## Ownership
 

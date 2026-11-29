@@ -12,12 +12,26 @@ original text, retrieves logical lines, and supports Unicode code points, tabs,
 LF, CR, CRLF, and EOF positions. The BNF frontend loads UTF-8 grammar files and
 parses traditional productions, regex definitions, and directives into grammar
 records with source spans. Grammar validation resolves references, checks regex
-progress, selects a productive start, and reports unreachable rules. Input
-tokenization, Earley parsing, generation, tree formatting, and interactive
-operation remain pending.
+progress, selects a productive start, and reports unreachable rules. The
+independent lexer tokenizes input with original source spans. The diagnostic and
+concrete-tree renderers return plain text. Earley parsing, generation, and
+interactive operation remain pending.
 
 Invoking a domain command currently writes an implementation notice to stderr
 and exits with status 3. No grammar or source input is reported as valid.
+
+## Lexer matching rules
+
+The lexer uses literal and regex definitions from the entire grammar. At each
+boundary it first consumes the longest matching `%ignore` pattern. By default
+it also skips spaces, tabs, carriage returns, and line feeds between tokens.
+`%whitespace significant` disables automatic skipping and keeps `%ignore`
+active.
+
+Among tokens, the longest match wins. A literal wins a tie with a regex, and
+the first declared lexical rule wins a regex tie. Each regex contributes the
+match returned by Python's `re` engine. In `/a|ab/`, Python tries `a` first,
+so the expression contributes a one-character match for input `ab`.
 
 ## Development installation
 
