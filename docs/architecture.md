@@ -5,12 +5,14 @@
 The foundation provides installable packaging, CLI syntax, source records,
 diagnostic records, grammar records, token records, concrete-tree records,
 generation options, session state, and typed implementation boundaries. Source
-indexing and logical line retrieval are implemented. Remaining domain functions
-raise `NotImplementedError`. `main` reports that scaffold condition with exit
-status 3. This catch is removed when all command handlers are implemented.
+indexing and logical line retrieval are implemented. The BNF frontend loads
+UTF-8 grammar files and parses their structure into grammar records with original
+source spans. The domain command handlers remain stubs. `main` reports the
+scaffold condition with exit status 3.
 
-No parser, lexer, generator, or interactive algorithm is implemented. Tests
-exercise source indexing, the foundation, and one dependency compatibility seam.
+Tests exercise source indexing, BNF grammar parsing, the foundation, and one
+dependency compatibility seam. Input lexing, Earley parsing, generation, and
+interactive testing remain pending.
 
 ## Ownership
 
@@ -104,6 +106,5 @@ introduced for hypothetical features.
   development lock is an environment snapshot without artifact hashes.
 - Project licensing is deferred because no license was specified by the user.
 
-These decisions resolve gaps in the supplied specification for future modules.
-Source coordinates enforce the newline and code-point rules. Remaining domain
-enforcement is pending implementation.
+Source coordinates enforce the newline and code-point rules. The BNF frontend
+enforces the grammar text rules for epsilon, empty literals, and directives.

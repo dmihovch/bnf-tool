@@ -28,6 +28,7 @@ The S1 assignment uses base revision `62a2f85` on
 | --- | --- | --- |
 | C0 | Integrated | Clean baseline; 43 tests, strict mypy, Ruff lint and formatting passed in `.venv` |
 | S1 | Integrated | Source/record boundary passed on this branch; 68 tests, strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3 |
+| F1 | Ready for integration | 154 tests, strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3. All three repository example grammars parsed through `load_grammar`. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong
@@ -36,8 +37,16 @@ to the integration owner. Public records and coordinate semantics follow
 Other domain implementations, dependencies, CLI handlers, and packaging remain
 deferred. S1 acceptance requires the four repository checks and the source/record
 boundary cases in its guide. F1, D1, and L1 consume the source-coordinate API.
-S1 has no remaining implementation work. Other tasks remain planned, subject to
-their prerequisites below; Python 3.11 execution remains part of Q1.
+S1 has no remaining implementation work. Tasks after F1 remain planned, subject
+to their prerequisites below. Python 3.11 execution remains part of Q1.
+
+The F1 assignment uses base revision `1ac7dcc` on `codex/f1-bnf-frontend`.
+F1 owns `src/bnf_workbench/grammar_parser.py`, `tests/test_grammar_parser.py`,
+and [the BNF frontend guide](docs/implementation/grammar_parser.md). The
+coordinator owns the status updates. S1 is integrated, and F1 uses the existing
+source, grammar, and diagnostic records. The guide records behavior, diagnostics,
+and acceptance results. Semantic validation, diagnostic rendering, CLI dispatch,
+other domain modules, and packaging remain assigned to their existing tasks.
 
 ## Task order and dependencies
 

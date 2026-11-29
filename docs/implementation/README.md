@@ -2,8 +2,8 @@
 
 Active guides state the owned concern, imported contracts, public interfaces,
 planned behavior, failure cases, and acceptance tests. Guides in `completed/`
-record implemented behavior and verification evidence. Uncompleted domain bodies
-remain stubs.
+record implemented behavior and verification evidence. Active guides also record
+implemented behavior for tasks ready for integration.
 
 The [top-level implementation plan](../../IMPLEMENTATION_PLAN.md) defines task
 dependencies, parallel assignments, file ownership, agent communication and
@@ -28,9 +28,10 @@ integration checkpoints.
 | --- | --- | --- |
 | [Source coordinates](completed/source.md) | `source.py` | S1 integration and behavioral tests |
 
-Source-coordinate indexing is integrated. Frontend preparation, validation, and
-tree rendering can begin against existing records. Diagnostic rendering uses
-source indexing. Lexer integration requires source indexing and validation.
+Source-coordinate indexing is integrated. The BNF frontend is ready for
+integration. Validation and tree rendering can begin against existing records.
+Diagnostic rendering uses source indexing. Lexer integration requires source
+indexing and validation.
 Parser integration then enables generation and REPL work in parallel. Complete
 CLI handlers as their dependencies become available. The plan distinguishes
 preparation from accepted integration and assigns one writer to shared CLI files.

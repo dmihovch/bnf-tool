@@ -9,9 +9,10 @@ The installed executable is `bnf`. Runtime operations are designed to work offli
 Packaging, argument parsing, `bnf --help`, subcommand help, and `bnf --version`
 work. Shared contracts are defined with typed records. Source indexing retains
 original text, retrieves logical lines, and supports Unicode code points, tabs,
-LF, CR, CRLF, and EOF positions. Grammar validation, tokenization, parsing,
-generation, tree formatting, and interactive operation are explicit
-`NotImplementedError` stubs.
+LF, CR, CRLF, and EOF positions. The BNF frontend loads UTF-8 grammar files and
+parses traditional productions, regex definitions, and directives into grammar
+records with source spans. Grammar validation, input tokenization, Earley
+parsing, generation, tree formatting, and interactive operation remain pending.
 
 Invoking a domain command currently writes an implementation notice to stderr
 and exits with status 3. No grammar or source input is reported as valid.
@@ -52,9 +53,8 @@ python -m pip check
 python -m build --no-isolation
 ```
 
-The current tests cover source coordinates and line retrieval, foundation
-contracts, command-line wiring, and the selected dependency interfaces.
-They do not certify unimplemented domain features.
+The current tests cover source coordinates and line retrieval, the BNF frontend,
+foundation contracts, command-line wiring, and the selected dependency interfaces.
 Python 3.11 is the configured language and type-checking minimum. Local execution
 was verified on Python 3.12.3; additional interpreter versions require CI coverage.
 

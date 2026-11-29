@@ -1,112 +1,96 @@
 # Traditional BNF frontend
 
-## Owned concern
+## Scope and interfaces
 
-Implement `src/bnf_workbench/grammar_parser.py`. Public functions are
-`parse_grammar(SourceText) -> Grammar` and `load_grammar(Path) -> Grammar`.
-Implement strict BNF scanning, structural parsing, decoded literals, regex
-delimiters, directives, and source spans. Semantic name resolution, productivity,
-and regex compilation belong to `grammar.validate_grammar`.
+F1 implements `parse_grammar(SourceText) -> Grammar` and
+`load_grammar(Path) -> Grammar` in `src/bnf_workbench/grammar_parser.py`.
+The frontend uses the Python standard library and produces the existing
+[grammar records](../contracts.md#grammar-model).
 
-Use the standard library. Do not accept Lark syntax as an alternative grammar
-language or use text replacement to translate BNF directly into backend syntax.
+`parse_grammar` uses the supplied source buffer. `load_grammar` reads UTF-8 with
+`newline=""`, closes the file, and passes the decoded text to `parse_grammar`
+with `str(path)` as the source name. A missing or unreadable file or an invalid
+UTF-8 sequence raises `OperationalError` with code `operational.read_failed`
+and the path in the message. An empty file produces a grammar with zero rules.
 
-## Shared records
+## Scanner and productions
 
-Import `SourceText`, `SourcePosition`, and `SourceSpan` for original grammar
-locations. Import `Grammar`, `SyntacticRule`, `LexicalRule`, `Alternative`,
-`SymbolReference`, `Literal`, `RegexPattern`, and `WhitespaceMode` from `grammar`.
-Import `GrammarError`, `OperationalError`, and diagnostic records for failures.
+- The scanner reads grammar items by character offset. It distinguishes quoted
+  terminals, regex literals, and comments before reading BNF delimiters.
+  A `#` outside a quoted terminal or regex literal starts a comment that ends
+  at LF, CRLF, bare CR, or EOF. Outside these constructs, grammar whitespace
+  separates items.
+- Rule names match `[A-Za-z_][A-Za-z0-9_-]*`. The grammar retains names with
+  original casing and without angle brackets. The rules tuple preserves mixed
+  lexical and syntactic declaration order, including duplicate names.
+- A valid `<name>` followed by `::=` begins a definition. Definitions may share
+  a line. Newlines can occur between the name and `::=`, before an alternative,
+  or between symbols in an alternative.
+- Syntactic alternatives contain references and quoted terminals. `E` and `ε`
+  each produce an empty symbols tuple when used alone. Quoted forms produce
+  ordinary literals. Leading, trailing, and consecutive bars that leave an
+  alternative empty raise `GrammarError`.
+- A right-hand side with exactly one regex produces a lexical rule. A regex
+  combined with another symbol or alternative raises `GrammarError`.
+- Single and double quotes accept the six terminal escapes `\\`, `\"`,
+  `\'`, `\n`, `\t`, and `\r`. Unknown escapes, an incomplete escape, raw
+  line breaks, and missing closing quotes raise `GrammarError`. Empty
+  quoted terminals report that an empty alternative uses `E` or `ε`.
+- Regexes use slash delimiters. The scanner converts `\/` to `/`, including in
+  character classes, and preserves all other escape pairs. An unescaped slash
+  after an even run of backslashes closes the regex. A raw line break or EOF
+  before the closing slash raises `GrammarError`.
+- Malformed rules and unsupported bare BNF items, including EBNF operators,
+  raise `GrammarError` with a structured diagnostic and an original source span.
 
-`Grammar.rules` preserves the mixed order of rule kinds. Keep duplicate names in
-the tuple for semantic validation. Store bare original names without `<` and `>`.
-Syntactic symbols are references or decoded literals. Empty symbol tuples encode
-explicit epsilon; lexical regex definitions are separate `LexicalRule` records.
-Ignored patterns are `RegexPattern` records in directive order.
-
-## Scanner
-
-Use an index-based scanner with explicit normal, single-quoted, double-quoted,
-regex, and comment states. Retain start/end offsets for scanner items. A single
-regular expression or line splitting cannot distinguish delimiters inside
-quoted terminals, regexes, and comments reliably.
-
-Recognize `<name>`, `::=`, `|`, single/double-quoted literals, regex literals,
-bare `E`, `ε`, `%whitespace`, `%ignore`, comments, and grammar whitespace.
-Rule names follow `[A-Za-z_][A-Za-z0-9_-]*` and are case-sensitive. Recognize
-epsilon as a complete grammar item, not as a prefix of arbitrary bare text.
-
-A `#` outside a literal or regex starts a comment ending at the next logical
-line break. Inside literals and regexes it is ordinary text. `|`, `::=`, angle
-brackets, and EBNF metacharacters inside those protected contexts are ordinary
-content. Reject bare `*`, `+`, `?`, grouping parentheses, and unsupported items
-outside protected contexts with an unsupported-BNF diagnostic.
-
-Decode only the quoted-terminal escapes `\\`, `\"`, `\'`, `\n`, `\t`, and `\r`.
-Both quote escapes are accepted in both quote styles. Reject unknown escapes,
-trailing backslashes, raw line breaks in quoted terminals, and unterminated
-quotes with a span starting at the offending escape or opening quote. A decoded
-empty terminal is rejected with an instruction to use explicit epsilon.
-
-For regexes, remove outer slashes and convert the delimiter escape `\/` to `/`.
-Preserve all other backslashes for Python `re`; do not apply the quoted-string
-decoder or Python `unicode_escape`. Use backslash parity when deciding whether
-a slash ends the regex. Slashes in character classes still require delimiter
-escaping. Regex syntax errors belong to semantic validation; unterminated
-delimiters belong here. Use escaped `\n` for regex newlines, rather than raw
-grammar-line breaks inside a regex literal.
-
-## Production parsing
-
-1. Require a valid rule name followed by `::=` to start a definition.
-2. Collect alternatives as ordered symbol sequences until the next definition,
-   a directive, or EOF. Recognize a new definition only when the item sequence
-   is a valid `<name>` followed by `::=` outside protected contexts.
-3. Treat grammar line breaks as whitespace. Both `|` continuation lines and
-   symbol-sequence continuation lines belong to the current rule.
-4. A right-hand side consisting of exactly one regex becomes `LexicalRule`.
-   Reject any combination of regex, another symbol, or another alternative.
-5. Epsilon must be the sole item in an alternative. Normalize both spellings to
-   an empty symbol tuple while retaining its spelling's source span.
-6. Reject leading, trailing, or consecutive `|` creating an implicit empty
-   alternative. Require explicit `E` or `ε` instead.
-7. Retain spans covering whole rules, alternatives, individual references,
-   quoted literals, and regex literals. Comments outside these items do not
-   become symbols.
-
-Blank lines and indentation have no production semantics. Do not join adjacent
-quoted terminals or infer optional/repeated productions. Rule duplicates are
-structurally allowed here and rejected by the validator.
+Rules and alternatives span their first through last items. References, quoted
+terminals, epsilon items, and regex literals retain spans for their exact
+spellings, including delimiters where present. Positions use the original
+source buffer, including its line endings and Unicode code points. An EOF
+diagnostic can use a zero-width span.
 
 ## Directives
 
-`%whitespace ignore` is the default; `%whitespace significant` disables automatic
-input whitespace skipping. Accept repeated identical whitespace directives and
-reject conflicting ones at the later directive. `%ignore /pattern/` appends one
-input pattern. Both directives occupy a logical grammar line, with an optional
-trailing comment. Reject extra arguments, missing arguments, and unknown
-directives. A directive ends the preceding production and cannot be inserted
-inside one alternative. Preserve each ignored pattern's source span.
+Each directive occupies its own logical line with optional indentation and a
+trailing comment. Directives end any preceding production.
 
-## File boundary
+- `%whitespace ignore` selects the default input whitespace mode.
+  `%whitespace significant` selects significant whitespace. Identical repeated
+  directives are accepted. Conflicts report the later directive's span.
+- `%ignore /pattern/` appends one pattern and its span to the ordered
+  `Grammar.ignored_patterns` tuple.
+- Unknown directives and directives with invalid, missing, or extra arguments
+  raise `GrammarError`.
 
-`load_grammar` opens UTF-8 text with `newline=""` in a context manager, constructs
-`SourceText(text, name=str(path))`, and invokes the frontend. Catch only expected
-filesystem and Unicode decoding failures and raise `OperationalError` with the
-path. Empty files yield an empty parsed Grammar; semantic validation reports no
-start. Never catch an arbitrary Exception as a grammar syntax failure.
+## Verification
 
-## Required tests
+`tests/test_grammar_parser.py` covers production boundaries, recursion and
+forward references, duplicate names, quoting and regex escaping, epsilon,
+directives, structured errors, and source spans across LF, CRLF, and bare CR.
+File tests cover original line endings, display paths, missing files, invalid
+UTF-8, and structure errors. Example tests load the repository's
+`arithmetic.bnf`, `declarations.bnf`, and `simple_c.bnf` through
+`load_grammar`.
 
-Extend `tests/test_grammar.py` or add `tests/test_grammar_parser.py`. Cover ordinary
-and multiline productions, symbol continuation, multiple definitions on one
-line, forward references, preserved duplicates, both epsilon spellings, literal
-`"E"`/`"ε"`, both quote styles and all supported escapes, protected `#`/`|`/`::=`,
-regex slash escaping, regex backslash parity, hyphenated/underscored names,
-directives before/between/after definitions, comments, LF/CRLF coordinates,
-regex-symbol mixing, implicit empty alternatives, mixed epsilon, invalid names,
-EBNF rejection, unknown directives, unterminated items, and empty literals.
+The project virtual environment used Python 3.12.3.
 
-Test missing files, invalid UTF-8, preserved original line endings, and source
-labels through `load_grammar`. Do not require a functioning Earley parser or
-input lexer for frontend tests.
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 154 passed, including 86 frontend cases |
+| `python -m mypy` | Strict check passed |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | Passed |
+
+A separate loader check parsed all three example files. A CRLF copy of the
+arithmetic grammar retained its original bytes and reported
+`grammar.unsupported_bnf` at line 9, column 28 after an EBNF optional operator
+was appended in a new rule.
+
+## Integration status
+
+F1 is ready for integration. The existing grammar records and public
+signatures are unchanged. V1 owns name resolution, duplicate checks, regex
+compilation and progress checks, start selection, and productivity. D1 owns
+diagnostic rendering. The frontend, validation, and diagnostics checkpoint
+requires V1, D1, and a working C1 `bnf check` handler. No frontend check failed
+at handoff.
