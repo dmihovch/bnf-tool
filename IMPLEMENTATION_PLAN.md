@@ -38,6 +38,8 @@ The S1 assignment uses base revision `62a2f85` on
 | C2 | Integrated | Worker head `a8c463f`; integration merge `1d7b126`. Python 3.12.3 passed 360 tests, strict mypy, Ruff lint and format checks. |
 | R1 | Integrated | Worker head `fcd39d3`; integration merge `c8a4b13`. The combined Python 3.12.3 checkout passed 387 tests, strict mypy, Ruff lint and format checks. |
 | G1 | Integrated | Worker head `7b10015`; integration merge `037d8c7`. The combined Python 3.12.3 checkout passed 427 tests, including 450 generated-and-reparsed examples, strict mypy, Ruff lint and format checks, and dependency consistency. |
+| I1 | Integrated | CLI topic `e34e88d`; REPL topic `85f9cb2`. Both halves merged by `b472729`. After scaffold removal the combined Python 3.12.3 checkout passed 449 tests, strict mypy, Ruff lint and format checks. The no-source REPL test runs tree display and verified generation in one session. |
+| Q1 | Active | Final interpreter, distribution, and offline runtime verification. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong

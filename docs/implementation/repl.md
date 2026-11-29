@@ -108,5 +108,7 @@ Checks used the I1 REPL worktree's editable `.venv` on Python 3.12.3.
 | `python -m ruff check .` | Passed |
 | `python -m ruff format --check .` | Passed, 42 files |
 
-The combined I1 checkpoint includes the no-source CLI dispatch tests. All
-I1 REPL topic checks passed.
+I1 REPL head `85f9cb2d80aacf38699ba50835cadcda97e9b487` passed all topic
+checks. The combined I1 checkpoint passed 449 tests, strict mypy, and both
+Ruff checks. Its no-source CLI session tests source, trees, and generation
+in one prompt session.

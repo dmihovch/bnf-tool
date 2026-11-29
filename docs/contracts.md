@@ -110,10 +110,8 @@ for input errors and absence of a found value for other categories.
 
 `GrammarError`, `LexicalError`, `InputSyntaxError`, `GenerationError`, and
 `OperationalError` extend `WorkbenchError` and retain one `Diagnostic`. Expected
-failures use these exceptions. `NotImplementedError` identifies pending scaffold
-work and must not be used for a rejected user grammar after implementation.
-Constructor option violations use `ValueError`; argparse translates user options
-into usage errors before invoking domain functions.
+failures use these exceptions. Constructor option violations use `ValueError`.
+Argparse translates user option errors into usage errors before dispatch.
 
 `format_diagnostic` and `format_tree` return plain text without a trailing newline.
 They perform no I/O. The CLI or REPL owns stream writes. Stable exit statuses are

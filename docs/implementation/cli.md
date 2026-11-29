@@ -98,7 +98,6 @@ diagnostic to stderr, returns INPUT_REJECTED, and leaves stdout empty.
 | Invalid grammar | 2 | Empty | Grammar diagnostic |
 | Invalid command usage | 2 | Empty | Argparse usage and error |
 | File, encoding, terminal, generation failure | 3 | Empty | Operational/generation diagnostic |
-| Pending scaffold handler | 3 | Empty | Implementation notice |
 
 The current main catches WorkbenchError and maps categories to these statuses.
 Do not catch every Exception or hide programming bugs as invalid user input.
@@ -112,11 +111,6 @@ The prompt editor consumes Ctrl+C during an edit and opens the next prompt.
 A broken output pipe returns status 3 silently, including when a buffered write
 fails during an explicit flush. Other output failures return status 3 and report
 an operational error when stderr is writable.
-
-Extract source-reading or load/compile functions only if completed handlers
-contain real duplication; do not create generic command classes or forwarding
-service layers. Remove the scaffold-specific NotImplementedError catch and help
-epilog only after all domain handlers have working implementations.
 
 ## C1 verification
 
@@ -181,5 +175,10 @@ A Prompt Toolkit pipe session exercises no-source dispatch, start selection,
 source testing, tree display, and normal exit. Initial grammar and file errors
 return their documented statuses before prompting.
 
-Cross-command interactive generation and scaffold removal remain at the
-combined I1 checkpoint. The CLI topic checks have no unresolved failures.
+CLI topic head `e34e88dc776157b89594732a54ec4fca7641485b` and REPL topic head
+`85f9cb2d80aacf38699ba50835cadcda97e9b487` were combined by `b472729`. The
+combined test launches a no-source session with a lexical start, enables
+trees, submits a source, generates two verified inputs, and quits. The
+integration checkout passed all four checks again after scaffold removal,
+with 449 tests, 24 mypy source files, and 42 formatted files. Q1 owns final
+distribution verification. The CLI has no unresolved check failures.

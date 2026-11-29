@@ -54,6 +54,7 @@ def test_help_is_available_without_loading_files(
     assert error.value.code == ExitStatus.SUCCESS
     captured = capsys.readouterr()
     assert "usage: bnf" in captured.out
+    assert "Development scaffold" not in captured.out
     assert captured.err == ""
 
 
@@ -519,21 +520,21 @@ def test_generate_failure_keeps_stdout_empty(
     assert "Traceback" not in result.stderr
 
 
-def test_no_source_test_opens_repl_and_forwards_start(
+def test_no_source_test_runs_tree_and_generation_with_the_selected_start(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     grammar = tmp_path / "grammar.bnf"
-    grammar.write_text('<Root> ::= "x"\n<Word> ::= /[a-z]+/\n', encoding="utf-8")
+    grammar.write_text('<Root> ::= "x"\n<Word> ::= /abc/\n', encoding="utf-8")
 
     with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
-        pipe.send_bytes(b":tree\rabc\r:quit\r")
+        pipe.send_bytes(b":tree\rabc\r:generate 2\r:quit\r")
         pipe.close()
         assert main(["test", str(grammar), "--start", "<Word>"]) == ExitStatus.SUCCESS
 
     captured = capsys.readouterr()
     assert "Start symbol: <Word>\n" in captured.out
-    assert 'VALID\n<Word>\n└── "abc"\n' in captured.out
-    assert "grammar warning: Rule <Root> is unreachable" in captured.err
+    assert captured.out.endswith('VALID\n<Word>\n└── "abc"\nabc\n\nabc\n')
+    assert captured.err.count("grammar warning: Rule <Root> is unreachable") == 2
 
 
 @pytest.mark.parametrize(

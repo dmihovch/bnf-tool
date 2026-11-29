@@ -4,8 +4,8 @@
 
 Maintain the `src/bnf_workbench` package, pyproject metadata, console entry point,
 development dependencies, lock snapshot, distribution manifests, examples, and
-test infrastructure. Packaging and foundation smoke checks are implemented.
-Domain feature coverage remains work for each module's implementation phase.
+test infrastructure. Module guides record behavioral coverage and the accepted
+integration checkpoints.
 
 No project license was specified. Do not invent copyright ownership or license
 terms. The current repository omits LICENSE and the metadata license field until
@@ -39,15 +39,11 @@ contact the network. Offline installation uses an already populated wheelhouse.
 
 ## Test organization
 
-Current tests cover coordinate/option bounds, token identity, exception retention,
-CLI usage/source-selection semantics, scaffold notices, installed entry points,
-and Lark's custom-token Earley compatibility. These tests do not certify any
-unimplemented BNF behavior. There are no blanket skips or expected-failure suites.
-
-Add feature tests in their owning guide's files: source, diagnostics, grammar,
-grammar frontend, lexer, parser, tree, generator, CLI, and REPL. Prefer real
-boundary behavior to mocks of internal implementation. Unit tests may build
-shared records directly; integration tests use the real pipeline.
+Tests cover source coordinates, validation, the grammar frontend, independent
+lexing, Earley parsing, tree and diagnostic rendering, verified generation,
+batch commands, and interactive editing and reloads. Domain unit tests build
+shared records where appropriate. The end-to-end tests use the production
+pipeline and exercise both installed entry points.
 
 pytest uses importlib import mode and requires the installed package. Do not add
 src-directory sys.path modifications or a pytest pythonpath workaround; those
@@ -76,14 +72,12 @@ compatibility test demonstrates.
 `tests/test_dependency_compatibility.py` uses real Lark with a custom Lexer
 subclass and __future_interface__=2. It tests left-recursive, right-recursive,
 ambiguous, and empty productions; supplied token source positions; and complete
-input consumption. Keep this test independent from production parser stubs.
+input consumption. This test isolates the dependency interface from the production adapter.
 Any Lark upgrade must pass this test and the eventual full parser suite.
 
-Exrex generation must also receive tests for reproducible random state, bounded
-repetitions, output capture, and unsupported expressions when implemented.
-Prompt Toolkit integration must be tested with pipe input/dummy output without
-requiring a terminal. Do not claim these unimplemented integration paths have
-been verified merely because their distributions are installed.
+Generator tests cover reproducible random state, bounded repetitions, captured
+output, and unsupported expressions. Prompt Toolkit tests use pipe input and
+dummy output to exercise interactive behavior without a TTY.
 
 ## Distribution verification
 

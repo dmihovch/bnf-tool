@@ -75,7 +75,6 @@ def build_argument_parser() -> argparse.ArgumentParser:
     argument_parser = argparse.ArgumentParser(
         prog="bnf",
         description="Write, validate, test, and generate traditional BNF inputs.",
-        epilog="Development scaffold: interactive generation is pending.",
     )
     argument_parser.add_argument("--version", action="version", version=f"bnf {__version__}")
     argument_parser.set_defaults(
@@ -304,9 +303,6 @@ def _dispatch(arguments: Sequence[str] | None) -> ExitStatus:
                 )
             case _:
                 raise AssertionError("Argparse accepted an unknown command.")
-    except NotImplementedError as error:
-        print(f"bnf: {error}", file=sys.stderr)
-        return ExitStatus.OPERATION_FAILED
     except WorkbenchError as error:
         print(format_diagnostic(error.diagnostic), file=sys.stderr)
         match error.diagnostic.category:
