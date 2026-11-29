@@ -80,6 +80,9 @@ Checks used the R1 worktree's editable `.venv` on Python 3.12.3.
 | `python -m ruff check .` | Passed |
 | `python -m ruff format --check .` | Passed, 41 files |
 
+The R1 integration merge `c8a4b13` passed the same checks in the integration
+worktree with 387 tests, 23 mypy source files, and 41 formatted files.
+
 ## Deferred work
 
 `:generate [N]` and no-source CLI dispatch remain assigned to I1. All R1 checks

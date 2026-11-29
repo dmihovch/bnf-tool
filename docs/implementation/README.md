@@ -11,7 +11,6 @@ integration checkpoints.
 
 | Guide | Implementation file | Dependencies (records or behavior) |
 | --- | --- | --- |
-| [Random generation](generator.md) | `generator.py` | Parser and grammar analysis |
 | [Interactive testing](repl.md) | `repl.py` | Frontend, parser, generator, renderers |
 | [CLI](cli.md) | `cli.py`, `__main__.py` | Domain APIs; help is already implemented |
 | [Packaging and verification](packaging-testing.md) | `pyproject.toml`, tests, examples | All implemented concerns for release |
@@ -27,6 +26,7 @@ integration checkpoints.
 | [Concrete trees](completed/tree.md) | `tree.py` | T1 integration at `c098061` and behavioral tests |
 | [Independent lexer](completed/lexer.md) | `lexer.py` | L1 integration at `b2dd777` and behavioral tests |
 | [Earley parser](completed/parser.md) | `parser.py` | P1 integration and lexer/parser/tree boundary checks |
+| [Random generation](completed/generator.md) | `generator.py` | G1 integration and 450 generated inputs reparsed |
 
 Parser integration enables generation and REPL work. The plan specifies CLI
 dependencies and assigns one writer to shared CLI files.

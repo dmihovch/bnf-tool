@@ -155,7 +155,8 @@ literal punctuation, both start-name forms, and stderr warning routing. The
 rejection cases exercise unexpected tokens, original CRLF EOF positions, and
 lexical errors with the source name appropriate to each input mode. Missing and
 non-UTF-8 input files produce status 3. Invalid grammar and direct-handler source
-conflicts produce status 2. C2 has no unresolved check failures.
+conflicts produce status 2. The integration merge `1d7b126` passed all four
+checks with 360 tests. C2 has no unresolved check failures.
 
 I1 owns generation, no-source test dispatch, Unix interruptions, and scaffold
 removal.

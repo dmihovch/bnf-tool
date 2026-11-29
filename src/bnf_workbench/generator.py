@@ -1,7 +1,7 @@
 """Bounded random expansion and verified generated-input contracts.
 
 Generation uses the validated grammar analysis and reuses the real parser.
-See ``docs/implementation/generator.md`` for limits and Exrex isolation.
+See ``docs/implementation/completed/generator.md`` for limits and Exrex isolation.
 """
 
 from __future__ import annotations
