@@ -1,25 +1,18 @@
 # Architecture
 
-## Foundation scope
+## Runtime
 
-The foundation provides installable packaging, CLI syntax, source records,
-diagnostic records, grammar records, token records, concrete-tree records,
-generation options, session state, and typed implementation boundaries. Source
-indexing and logical line retrieval are implemented. The BNF frontend loads
-UTF-8 grammar files and parses their structure into grammar records with original
-source spans. Grammar validation checks names, references, regex progress and
-start productivity. It computes per-rule nullability and minimum derivation
-depth and warns about unreachable rules. The independent lexer classifies
-complete source buffers and retains exact token spans. Diagnostic and tree
-renderers format their records as plain text. `bnf check` loads and validates
-grammar files, prints a summary, and routes diagnostics to stderr.
-`bnf test`, `bnf tree`, and `bnf generate` report the scaffold condition with
-exit status 3.
+The package exposes four commands through the installed `bnf` script and
+`python -m bnf_workbench`. `check` validates grammars. `test` accepts a complete
+source or opens an interactive session. `tree` prints a concrete parse tree.
+`generate` emits complete batches verified by the production parser. CLI results
+use stdout. Diagnostic errors and warnings use stderr.
 
-Tests cover source indexing, BNF grammar parsing, semantic validation,
-tokenization, diagnostic and tree rendering, grammar checks through both CLI
-entry points, and a dependency compatibility seam. Earley parsing, generation,
-and interactive testing remain pending.
+The BNF frontend preserves original names and grammar spans. Validation resolves
+references, checks regex progress, and computes nullability and minimum depth.
+The deterministic lexer classifies complete input buffers before Earley runs.
+The parser returns original-token trees or structured diagnostics. Interactive
+testing reloads grammar files transactionally before testing or generating.
 
 ## Ownership
 

@@ -2,19 +2,19 @@
 
 ## Scope and starting point
 
-The repository contains installable packaging, pinned dependencies, typed shared
-records, documented stubs, examples, and foundation tests. This plan schedules
-the remaining implementation. Creating this plan does not start those tasks.
+The starting revision provided packaging, pinned dependencies, typed shared
+records, documented stubs, examples, and foundation tests. This plan records
+the implementation schedule and accepted checkpoints.
 
 Implement the four specified commands and their offline domain behavior. Keep
 the existing module boundaries and public contracts. EBNF, semantic analysis,
 ASTs, plugin systems, grammar imports, and additional commands remain outside
 scope.
 
-Read [repository instructions](AGENTS.md), [architecture](docs/architecture.md),
-[shared contracts](docs/contracts.md), and the assigned
-[module guide](docs/implementation/README.md) before implementation. The
-[supplied specification](docs/specification.md) defines product requirements.
+Read [repository instructions](../AGENTS.md), [architecture](../docs/architecture.md),
+[shared contracts](../docs/contracts.md), and the assigned
+[module guide](../docs/implementation/README.md) before implementation. The
+[supplied specification](../docs/specification.md) defines product requirements.
 This plan defines scheduling and coordination; module guides define algorithms
 and acceptance tests. Escalate contradictory instructions through the protocol
 below instead of silently choosing different contracts in different modules.
@@ -33,7 +33,13 @@ The S1 assignment uses base revision `62a2f85` on
 | V1 | Integrated | [PR #6](https://github.com/dmihovch/bnf-tool/pull/6) merged at `d90d88e`. The handoff recorded 226 passing tests on Python 3.12.3 and 3.11.14, strict mypy, Ruff lint and formatting, and validation of all three example grammars. |
 | T1 | Integrated | [PR #7](https://github.com/dmihovch/bnf-tool/pull/7) merged at `c098061`. The merged baseline passed 254 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
 | L1 | Integrated | [PR #8](https://github.com/dmihovch/bnf-tool/pull/8) merged at `b2dd777`. The merged baseline passed 286 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
-| C1 | Ready for integration | 303 tests passed, including all example grammar checks through both CLI entry points. Strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3. |
+| C1 | Integrated | [PR #9](https://github.com/dmihovch/bnf-tool/pull/9) merged at `06c8318`. The coordinator verified that commit as `origin/master` and ran 303 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
+| P1 | Integrated | Worker head `1451c03`; integration merge `feaa9a4`. Python 3.12.3 passed 331 tests, strict mypy, Ruff lint and format checks, and the lexer/parser/tree boundary gate. |
+| C2 | Integrated | Worker head `a8c463f`; integration merge `1d7b126`. Python 3.12.3 passed 360 tests, strict mypy, Ruff lint and format checks. |
+| R1 | Integrated | Worker head `fcd39d3`; integration merge `c8a4b13`. The combined Python 3.12.3 checkout passed 387 tests, strict mypy, Ruff lint and format checks. |
+| G1 | Integrated | Worker head `7b10015`; integration merge `037d8c7`. The combined Python 3.12.3 checkout passed 427 tests, including 450 generated-and-reparsed examples, strict mypy, Ruff lint and format checks, and dependency consistency. |
+| I1 | Integrated | CLI topic `e34e88d`; REPL topic `85f9cb2`. Both halves merged by `b472729`. Acceptance commit `902cb70` removed the scaffold. The combined Python 3.12.3 checkout passed 449 tests, strict mypy, Ruff lint and format checks. The no-source REPL test runs tree display and verified generation in one session. |
+| Q1 | Integrated | Verified revision `902cb70a68e2f2273fd45cbb983f0b591b20f38f`. The [packaging guide](../docs/implementation/completed/packaging-testing.md) incorporates the checks recorded at local Q1 head `2dd88636215d864d056be52cd43601cfeaeb5efc`. 449 tests and all static checks passed on each tested Python version from 3.11 through 3.15. Wheel build, sdist rebuild, clean offline wheel installs, and the isolated runtime gate passed. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong
@@ -46,13 +52,13 @@ S1 has no remaining implementation work. Supported-interpreter and distribution
 verification for release remains part of Q1.
 
 F1 used base revision `1ac7dcc` on `codex/f1-bnf-frontend`. The completed
-[BNF frontend guide](docs/implementation/completed/grammar_parser.md)
+[BNF frontend guide](../docs/implementation/completed/grammar_parser.md)
 records the behavior, diagnostics, and acceptance results for
 `src/bnf_workbench/grammar_parser.py` and `tests/test_grammar_parser.py`.
 
 V1 uses base revision `e03e34f` on `codex/v1-grammar-validation` and owns
 `src/bnf_workbench/grammar.py`, `tests/test_grammar.py`, and
-[the validation guide](docs/implementation/completed/grammar.md). C0 provides the shared
+[the validation guide](../docs/implementation/completed/grammar.md). C0 provides the shared
 contracts. S1 provides source positions and F1 provides grammar records in the
 example-file tests. V1 uses the existing diagnostic records. The coordinator
 owns shared status and guide references. The V1 guide records error cases and
@@ -70,19 +76,19 @@ before the functions producing those records are implemented.
 | Task | Concern and guide | Can begin | Completion requires | Required result |
 | --- | --- | --- | --- | --- |
 | C0 | Baseline and contract coordination | Immediately | Existing foundation checks | Assign owners, record boundaries, confirm baseline and existing design decisions |
-| S1 | [Source coordinates](docs/implementation/completed/source.md) | After C0 | No other implementation task | Correct original-text coordinates, line retrieval, EOF and CRLF behavior |
-| F1 | [BNF frontend](docs/implementation/completed/grammar_parser.md) | After C0, against existing grammar records | S1 | Strict BNF parsing, directives, decoding, spans, UTF-8 grammar loading |
-| V1 | [Grammar validation](docs/implementation/completed/grammar.md) | After C0, using directly constructed records | No other implementation task | Resolved references, regex progress checks, selected starts, fixed-point analysis and warnings |
-| D1 | [Diagnostic rendering](docs/implementation/completed/diagnostics.md) | After S1 | S1 | Plain-text diagnostics with aligned source context and no terminal side effects |
-| T1 | [Tree rendering](docs/implementation/completed/tree.md) | After C0, using existing node and token records | No other implementation task | Concrete-tree display preserving lexical names, literals, nesting and epsilon |
-| L1 | [Independent lexer](docs/implementation/completed/lexer.md) | After S1 and V1 | S1 and V1 | Deterministic complete tokenization, ignored input, whitespace policy and exact spans |
-| C1 | [CLI check handler](docs/implementation/cli.md) | After F1, V1 and D1 | F1, V1 and D1 | First usable domain command: grammar validation, summary, warnings and statuses |
-| P1 | [Earley integration](docs/implementation/parser.md) | Translation and adapter preparation after C0; full parsing after L1 | S1, F1, V1 and L1 | Full-input parsing, custom token adapter, original-name trees and structured syntax errors |
-| C2 | [Batch test and tree handlers](docs/implementation/cli.md) | After P1, D1 and T1 | C1, P1, D1 and T1 | File, string and stdin parsing, concrete trees, exact stdout/stderr and statuses |
-| G1 | [Generation](docs/implementation/generator.md) | After P1; bounded-expansion preparation can use V1 analysis earlier | P1 and V1 | Bounded, seeded, serialized inputs verified by the production parser |
-| R1 | [REPL core](docs/implementation/repl.md) | After F1, P1, D1 and T1 | F1, P1, D1 and T1 | Editing, source testing, tree toggle, start changes and transactional reloads; generation integration remains I1 |
+| S1 | [Source coordinates](../docs/implementation/completed/source.md) | After C0 | No other implementation task | Correct original-text coordinates, line retrieval, EOF and CRLF behavior |
+| F1 | [BNF frontend](../docs/implementation/completed/grammar_parser.md) | After C0, against existing grammar records | S1 | Strict BNF parsing, directives, decoding, spans, UTF-8 grammar loading |
+| V1 | [Grammar validation](../docs/implementation/completed/grammar.md) | After C0, using directly constructed records | No other implementation task | Resolved references, regex progress checks, selected starts, fixed-point analysis and warnings |
+| D1 | [Diagnostic rendering](../docs/implementation/completed/diagnostics.md) | After S1 | S1 | Plain-text diagnostics with aligned source context and no terminal side effects |
+| T1 | [Tree rendering](../docs/implementation/completed/tree.md) | After C0, using existing node and token records | No other implementation task | Concrete-tree display preserving lexical names, literals, nesting and epsilon |
+| L1 | [Independent lexer](../docs/implementation/completed/lexer.md) | After S1 and V1 | S1 and V1 | Deterministic complete tokenization, ignored input, whitespace policy and exact spans |
+| C1 | [CLI check handler](../docs/implementation/completed/cli.md) | After F1, V1 and D1 | F1, V1 and D1 | First usable domain command: grammar validation, summary, warnings and statuses |
+| P1 | [Earley integration](../docs/implementation/completed/parser.md) | Translation and adapter preparation after C0; full parsing after L1 | S1, F1, V1 and L1 | Full-input parsing, custom token adapter, original-name trees and structured syntax errors |
+| C2 | [Batch test and tree handlers](../docs/implementation/completed/cli.md) | After P1, D1 and T1 | C1, P1, D1 and T1 | File, string and stdin parsing, concrete trees, exact stdout/stderr and statuses |
+| G1 | [Generation](../docs/implementation/completed/generator.md) | After P1; bounded-expansion preparation can use V1 analysis earlier | P1 and V1 | Bounded, seeded, serialized inputs verified by the production parser |
+| R1 | [REPL core](../docs/implementation/completed/repl.md) | After F1, P1, D1 and T1 | F1, P1, D1 and T1 | Editing, source testing, tree toggle, start changes and transactional reloads; generation integration remains I1 |
 | I1 | Remaining CLI and REPL integration | After G1, R1 and C2 | G1, R1 and C2 | CLI generation, no-source test dispatch, interactive :generate, complete four-command behavior |
-| Q1 | [Final verification and packaging](docs/implementation/packaging-testing.md) | Packaging review and test preparation can run throughout | C1 and I1, plus all upstream tasks | Full behavioral checks, supported-interpreter execution, offline runtime and clean distribution installation |
+| Q1 | [Final verification and packaging](../docs/implementation/completed/packaging-testing.md) | Packaging review and test preparation can run throughout | C1 and I1, plus all upstream tasks | Full behavioral checks, supported-interpreter execution, offline runtime and clean distribution installation |
 
 V1 unit tests can construct Grammar and SourceSpan records directly. They do not
 need the frontend or diagnostic formatter. T1 can render hand-built nodes without

@@ -1,24 +1,22 @@
 # BNF Workbench
 
-BNF Workbench is a Python 3.11+ command-line project for traditional BNF grammars,
-independent lexical analysis, Earley parsing, and bounded random input generation.
-The installed executable is `bnf`. Runtime operations are designed to work offline.
+BNF Workbench is an offline Python 3.11+ command-line tool for traditional BNF
+grammars. It provides deterministic lexing, Earley parsing, concrete parse trees,
+and bounded generation verified by the production parser.
 
-## Current status
+## Installation
 
-Packaging, argument parsing, `bnf check`, help, and `bnf --version` work.
-Shared contracts are defined with typed records. Source indexing retains
-original text, retrieves logical lines, and supports Unicode code points, tabs,
-LF, CR, CRLF, and EOF positions. The BNF frontend loads UTF-8 grammar files and
-parses traditional productions, regex definitions, and directives into grammar
-records with source spans. Grammar validation resolves references, checks regex
-progress, selects a productive start, and reports unreachable rules. The
-independent lexer tokenizes input with original source spans. The diagnostic and
-concrete-tree renderers return plain text. Earley parsing, generation, and
-interactive operation remain pending.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e .
+bnf --help
+python -m bnf_workbench --version
+```
 
-`bnf test`, `bnf tree`, and `bnf generate` currently report an implementation
-notice and exit with status 3.
+The runtime dependencies are Lark 1.3.1, Prompt Toolkit 3.0.53, and Exrex 0.12.0.
+An offline installation can use a local wheelhouse. Application commands work
+offline.
 
 ## Check a grammar
 
@@ -27,9 +25,62 @@ bnf check examples/simple_c.bnf
 ```
 
 `check` prints the selected start and counts of syntactic rules, lexical rules,
-and productions. Use `--start expression` or `--start '<expression>'` to select
-a different rule. Warnings and errors appear on stderr. The exit status is 0
-for a valid grammar, 2 for an invalid grammar or usage, and 3 for a read failure.
+and productions. Use `--start expression` or `--start '<expression>'` on any
+command to select a rule. The default is the first syntactic rule. A lexical-only
+grammar requires an explicit start.
+
+## Test input and show trees
+
+```bash
+bnf test examples/simple_c.bnf examples/program.c
+bnf test examples/arithmetic.bnf --string '10 + (20 - 5)'
+bnf test examples/simple_c.bnf - < examples/program.c
+bnf tree examples/simple_c.bnf --start expression --string '10 + (20 - 5)'
+```
+
+Both commands accept a UTF-8 file, an explicit `--string` including the empty
+string, or stdin via `-`. `test` prints `VALID` or `INVALID`. `tree` prints the
+concrete tree on success. Trees retain original rule names, lexical values,
+punctuation, nesting, and epsilon expansions.
+
+```bash
+bnf test examples/simple_c.bnf
+```
+
+With no source, `test` opens an interactive session. Enter submits the current
+buffer. Alt+Enter inserts a newline. Ctrl+C clears the current edit and Ctrl+D
+exits. `:help` lists commands. Use `:tree` to toggle tree display,
+`:start RULE` to select a start, `:rules` to list rules, `:reload` to force
+recompilation, `:generate [N]` to generate inputs, and `:quit` to exit.
+The session checks the current grammar before each source test or generation
+request. An invalid revision blocks that operation until a valid revision is
+available.
+
+## Generate inputs
+
+```bash
+bnf generate examples/simple_c.bnf --start expression --count 10 --seed 42
+```
+
+`generate` accepts `--count` (default 1), `--max-depth` (default 20), and
+`--seed` for reproducible sampling. Every returned source passes the production
+lexer and parser. The CLI writes the complete batch to stdout with a final
+newline. It separates multiple results with a blank line for human inspection.
+Source text can itself contain newlines.
+
+## Diagnostics and exit statuses
+
+Warnings and errors go to stderr. Exit statuses are shared by both entry points.
+
+| Status | Meaning |
+| --- | --- |
+| 0 | Successful operation or accepted input |
+| 1 | Rejected batch input |
+| 2 | Invalid grammar or command usage |
+| 3 | Operational or generation failure |
+
+An interruption outside the prompt editor returns status 3 with a diagnostic.
+A closed output pipe returns status 3 silently.
 
 ## Lexer matching rules
 
@@ -44,34 +95,10 @@ the first declared lexical rule wins a regex tie. Each regex contributes the
 match returned by Python's `re` engine. In `/a|ab/`, Python tries `a` first,
 so the expression contributes a one-character match for input `ab`.
 
-## Development installation
+## Development checks
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
 python -m pip install -e '.[dev]'
-bnf --help
-python -m bnf_workbench --version
-```
-
-Runtime dependencies are Lark 1.3.1, Prompt Toolkit 3.0.53, and Exrex 0.12.0.
-Development dependencies include pytest, mypy, Ruff, and the Python build frontend.
-All direct dependency versions are pinned in `pyproject.toml`.
-
-`requirements-dev.lock` records the complete dependency snapshot installed on
-Linux with Python 3.12.3. To reproduce that snapshot:
-
-```bash
-python -m pip install -r requirements-dev.lock
-python -m pip install --no-build-isolation --no-deps -e '.[dev]'
-```
-
-Installation requires available package distributions. Application commands must
-not access the network. A wheelhouse can supply dependencies for offline installs.
-
-## Checks
-
-```bash
 python -m pytest
 python -m mypy
 python -m ruff check .
@@ -80,47 +107,21 @@ python -m pip check
 python -m build --no-isolation
 ```
 
-The current tests cover source coordinates and line retrieval, the BNF frontend,
-foundation contracts, command-line wiring, and the selected dependency interfaces.
-Python 3.11 is the configured language and type-checking minimum. Local execution
-was verified on Python 3.12.3; additional interpreter versions require CI coverage.
+The development checkers target Python 3.11-compatible syntax. Q1 passed
+the full suite on Python 3.11.14, 3.12.3, 3.13.18, 3.14.10, and 3.15.2.
+`requirements-dev.lock` records the resolved dependencies on Linux with
+Python 3.12.3.
 
-## Implementation entry points
+## Implementation references
 
-- [Implementation plan](IMPLEMENTATION_PLAN.md) defines task order, parallel
-  assignments, agent communication and integration checkpoints.
-- [Architecture](docs/architecture.md) defines ownership and dependencies.
-- [Data contracts](docs/contracts.md) defines records, invariants, and failures.
-- [Implementation guides](docs/implementation/README.md) indexes active
-  implementation contracts and completed as-built documentation.
-- [Full specification](docs/specification.md) preserves the supplied requirements.
-- [Examples](examples/) contains target grammars and the reference C-like source.
+- [Implementation plan](completed/IMPLEMENTATION_PLAN.md)
+- [Architecture](docs/architecture.md)
+- [Data contracts](docs/contracts.md)
+- [Implementation guides](docs/implementation/README.md)
+- [Full specification](docs/specification.md)
+- [Examples](examples/)
 
-An implementing agent needs the assigned module guide, the data contracts, and
-the public signatures of imported records. Active guides state boundary
-requirements. Completed guides record the behavior and checks delivered.
-
-## Planned commands
-
-```bash
-bnf test examples/simple_c.bnf examples/program.c
-bnf test examples/arithmetic.bnf --string '10 + (20 - 5)'
-bnf test examples/simple_c.bnf - < examples/program.c
-bnf test examples/simple_c.bnf
-bnf generate examples/simple_c.bnf --start expression --count 10 --seed 42
-bnf tree examples/simple_c.bnf --start expression --string '10 + (20 - 5)'
-```
-
-These operations remain pending. `test` without input will launch interactive
-mode. Bare and angle-bracketed start names will be accepted. Generation will emit
-only source text; multiple results will be separated by a blank line, which is
-intended for human inspection and does not provide machine-readable framing.
-
-## Scope and license
-
-The first release supports the four specified commands and traditional BNF with
-regex lexical definitions. EBNF, semantic analysis, AST construction, grammar
-imports, plugin systems, servers, and graphical interfaces are outside scope.
-
-A project license has not been selected. No `LICENSE` file is included in this
-foundation revision. Dependency licenses remain attached to their distributions.
+The supported grammar syntax is traditional BNF with regex lexical definitions.
+EBNF, AST construction, semantic analysis, grammar imports, plugin systems,
+servers, and graphical interfaces are outside scope. A project license remains
+to be selected before release.

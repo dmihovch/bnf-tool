@@ -1,10 +1,9 @@
 # Repository instructions
 
-This repository currently contains a foundation scaffold. Implement only the
-module or phase assigned by the user. An implementation notice or an unimplemented
-stub is never evidence that a domain operation succeeded.
+Implement only the module or phase assigned by the user. Use behavioral checks
+as evidence that a domain operation succeeds.
 
-Read `IMPLEMENTATION_PLAN.md`, `docs/architecture.md`, `docs/contracts.md`, and
+Read `completed/IMPLEMENTATION_PLAN.md`, `docs/architecture.md`, `docs/contracts.md`, and
 the assigned guide in `docs/implementation/` before changing a domain module.
 Follow the plan's task dependencies, file ownership, clarification protocol and
 integration checkpoints. The supplied full product requirements are in

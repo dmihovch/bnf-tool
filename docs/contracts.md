@@ -95,8 +95,10 @@ lexical starts. It contains no Lark tree or token types.
 `ParseTree` is the union of those three records. A nullable expansion has one
 `EpsilonNode` child, never a missing branch. Nonempty rule spans cover their first
 through last child. Epsilon is anchored at the next token start or original EOF.
-Ignored source before or after a node is outside its span. Original punctuation
-and recursive nesting are preserved. One derivation is sufficient for ambiguity.
+A zero-width child at either boundary can extend its parent's span across
+ignored source. Ignored text outside the child bounds stays outside the parent
+span. Original punctuation and recursive nesting are preserved. One derivation
+is sufficient for ambiguity.
 
 ## Diagnostics and failure handling
 
@@ -108,10 +110,8 @@ for input errors and absence of a found value for other categories.
 
 `GrammarError`, `LexicalError`, `InputSyntaxError`, `GenerationError`, and
 `OperationalError` extend `WorkbenchError` and retain one `Diagnostic`. Expected
-failures use these exceptions. `NotImplementedError` identifies pending scaffold
-work and must not be used for a rejected user grammar after implementation.
-Constructor option violations use `ValueError`; argparse translates user options
-into usage errors before invoking domain functions.
+failures use these exceptions. Constructor option violations use `ValueError`.
+Argparse translates user option errors into usage errors before dispatch.
 
 `format_diagnostic` and `format_tree` return plain text without a trailing newline.
 They perform no I/O. The CLI or REPL owns stream writes. Stable exit statuses are
