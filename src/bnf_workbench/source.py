@@ -2,12 +2,14 @@
 
 Offsets count Python string characters, starting at zero. Lines and columns
 start at one. Spans are half-open and retain the unmodified source text.
-See ``docs/implementation/source.md`` for newline and coordinate rules.
+See ``docs/implementation/completed/source.md`` for newline and coordinate rules.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+import re
+from bisect import bisect_right
+from dataclasses import dataclass, field
 
 
 @dataclass(frozen=True, slots=True)
@@ -21,24 +23,50 @@ class SourceText:
 
     text: str
     name: str = "<string>"
+    _line_starts: tuple[int, ...] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self: SourceText) -> None:
+        """Index logical line starts without changing the source text."""
+        line_starts = (0, *(ending.end() for ending in re.finditer(r"\r\n|\r|\n", self.text)))
+        object.__setattr__(self, "_line_starts", line_starts)
 
     def position_at(self: SourceText, offset: int) -> SourcePosition:
         """Resolve an offset, including end-of-input, to a source position.
 
         Raises:
             ValueError: If offset is outside ``0 <= offset <= len(text)``.
-            NotImplementedError: Until source indexing is implemented.
         """
-        raise NotImplementedError("Source indexing: docs/implementation/source.md")
+        if not 0 <= offset <= len(self.text):
+            raise ValueError(f"Offset {offset} is outside the valid range 0..{len(self.text)}.")
+        line_index = bisect_right(self._line_starts, offset) - 1
+        return SourcePosition(
+            offset=offset,
+            line=line_index + 1,
+            column=offset - self._line_starts[line_index] + 1,
+        )
 
     def line_text(self: SourceText, line_number: int) -> str:
         """Return one logical line without its line ending.
 
         Raises:
             ValueError: If the one-based line number does not exist.
-            NotImplementedError: Until source indexing is implemented.
         """
-        raise NotImplementedError("Source lines: docs/implementation/source.md")
+        if not 1 <= line_number <= len(self._line_starts):
+            raise ValueError(
+                f"Line number {line_number} is outside the valid range 1..{len(self._line_starts)}."
+            )
+        line_start = self._line_starts[line_number - 1]
+        if line_number == len(self._line_starts):
+            line_end = len(self.text)
+        else:
+            line_end = self._line_starts[line_number] - 1
+            if (
+                line_end > line_start
+                and self.text[line_end] == "\n"
+                and self.text[line_end - 1] == "\r"
+            ):
+                line_end -= 1
+        return self.text[line_start:line_end]
 
 
 @dataclass(frozen=True, slots=True)

@@ -6,10 +6,12 @@ The installed executable is `bnf`. Runtime operations are designed to work offli
 
 ## Current status
 
-This revision is the project foundation. Packaging, argument parsing, `bnf --help`,
-subcommand help, and `bnf --version` work. Shared contracts are defined with typed
-records. Grammar validation, tokenization, parsing, generation, tree formatting,
-and interactive operation are explicit `NotImplementedError` stubs.
+Packaging, argument parsing, `bnf --help`, subcommand help, and `bnf --version`
+work. Shared contracts are defined with typed records. Source indexing retains
+original text, retrieves logical lines, and supports Unicode code points, tabs,
+LF, CR, CRLF, and EOF positions. Grammar validation, tokenization, parsing,
+generation, tree formatting, and interactive operation are explicit
+`NotImplementedError` stubs.
 
 Invoking a domain command currently writes an implementation notice to stderr
 and exits with status 3. No grammar or source input is reported as valid.
@@ -50,8 +52,9 @@ python -m pip check
 python -m build --no-isolation
 ```
 
-The current tests cover foundation contracts, command-line wiring, and the
-selected dependency interfaces. They do not certify unimplemented domain features.
+The current tests cover source coordinates and line retrieval, foundation
+contracts, command-line wiring, and the selected dependency interfaces.
+They do not certify unimplemented domain features.
 Python 3.11 is the configured language and type-checking minimum. Local execution
 was verified on Python 3.12.3; additional interpreter versions require CI coverage.
 
@@ -61,14 +64,14 @@ was verified on Python 3.12.3; additional interpreter versions require CI covera
   assignments, agent communication and integration checkpoints.
 - [Architecture](docs/architecture.md) defines ownership and dependencies.
 - [Data contracts](docs/contracts.md) defines records, invariants, and failures.
-- [Implementation guides](docs/implementation/README.md) assigns each concern an
-  independent implementation contract and acceptance tests.
+- [Implementation guides](docs/implementation/README.md) indexes active
+  implementation contracts and completed as-built documentation.
 - [Full specification](docs/specification.md) preserves the supplied requirements.
 - [Examples](examples/) contains target grammars and the reference C-like source.
 
 An implementing agent needs the assigned module guide, the data contracts, and
-the public signatures of imported records. Each guide identifies those imports
-and states the behavior required at its boundaries.
+the public signatures of imported records. Active guides state boundary
+requirements. Completed guides record the behavior and checks delivered.
 
 ## Planned commands
 

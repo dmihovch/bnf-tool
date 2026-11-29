@@ -4,12 +4,13 @@
 
 The foundation provides installable packaging, CLI syntax, source records,
 diagnostic records, grammar records, token records, concrete-tree records,
-generation options, session state, and typed implementation boundaries. Domain
-functions raise `NotImplementedError`. `main` reports that scaffold condition with
-exit status 3. This catch is removed when all command handlers are implemented.
+generation options, session state, and typed implementation boundaries. Source
+indexing and logical line retrieval are implemented. Remaining domain functions
+raise `NotImplementedError`. `main` reports that scaffold condition with exit
+status 3. This catch is removed when all command handlers are implemented.
 
-No parser, lexer, generator, or interactive algorithm is implemented in this pass.
-Tests exercise the implemented foundation and one dependency compatibility seam.
+No parser, lexer, generator, or interactive algorithm is implemented. Tests
+exercise source indexing, the foundation, and one dependency compatibility seam.
 
 ## Ownership
 
@@ -104,4 +105,5 @@ introduced for hypothetical features.
 - Project licensing is deferred because no license was specified by the user.
 
 These decisions resolve gaps in the supplied specification for future modules.
-They are documented contracts, with domain enforcement pending implementation.
+Source coordinates enforce the newline and code-point rules. Remaining domain
+enforcement is pending implementation.
