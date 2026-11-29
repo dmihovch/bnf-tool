@@ -34,6 +34,7 @@ The S1 assignment uses base revision `62a2f85` on
 | T1 | Integrated | [PR #7](https://github.com/dmihovch/bnf-tool/pull/7) merged at `c098061`. The merged baseline passed 254 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
 | L1 | Integrated | [PR #8](https://github.com/dmihovch/bnf-tool/pull/8) merged at `b2dd777`. The merged baseline passed 286 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
 | C1 | Integrated | [PR #9](https://github.com/dmihovch/bnf-tool/pull/9) merged at `06c8318`. The coordinator verified that commit as `origin/master` and ran 303 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
+| P1 | Integrated | Worker head `1451c03`; integration merge `feaa9a4`. Python 3.12.3 passed 331 tests, strict mypy, Ruff lint and format checks, and the lexer/parser/tree boundary gate. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong
@@ -77,7 +78,7 @@ before the functions producing those records are implemented.
 | T1 | [Tree rendering](docs/implementation/completed/tree.md) | After C0, using existing node and token records | No other implementation task | Concrete-tree display preserving lexical names, literals, nesting and epsilon |
 | L1 | [Independent lexer](docs/implementation/completed/lexer.md) | After S1 and V1 | S1 and V1 | Deterministic complete tokenization, ignored input, whitespace policy and exact spans |
 | C1 | [CLI check handler](docs/implementation/cli.md) | After F1, V1 and D1 | F1, V1 and D1 | First usable domain command: grammar validation, summary, warnings and statuses |
-| P1 | [Earley integration](docs/implementation/parser.md) | Translation and adapter preparation after C0; full parsing after L1 | S1, F1, V1 and L1 | Full-input parsing, custom token adapter, original-name trees and structured syntax errors |
+| P1 | [Earley integration](docs/implementation/completed/parser.md) | Translation and adapter preparation after C0; full parsing after L1 | S1, F1, V1 and L1 | Full-input parsing, custom token adapter, original-name trees and structured syntax errors |
 | C2 | [Batch test and tree handlers](docs/implementation/cli.md) | After P1, D1 and T1 | C1, P1, D1 and T1 | File, string and stdin parsing, concrete trees, exact stdout/stderr and statuses |
 | G1 | [Generation](docs/implementation/generator.md) | After P1; bounded-expansion preparation can use V1 analysis earlier | P1 and V1 | Bounded, seeded, serialized inputs verified by the production parser |
 | R1 | [REPL core](docs/implementation/repl.md) | After F1, P1, D1 and T1 | F1, P1, D1 and T1 | Editing, source testing, tree toggle, start changes and transactional reloads; generation integration remains I1 |

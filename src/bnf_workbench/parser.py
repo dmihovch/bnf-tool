@@ -1,7 +1,7 @@
 """Earley compilation and full-input parsing behind a BNF-facing API.
 
 This module exclusively owns Lark names, its custom lexer adapter, and backend
-exceptions. See ``docs/implementation/parser.md`` for the adapter contract.
+exceptions. See ``docs/implementation/completed/parser.md`` for the adapter contract.
 """
 
 from __future__ import annotations
