@@ -10,8 +10,8 @@ validation and warnings, and D1 supplies diagnostic formatting.
 
 The CLI exposes four primary subcommands (`check`, `test`, `generate`, and
 `tree`). `argparse` owns usage errors, help, version, and option validation.
-C2 implements batch `run_test` and `run_tree`. I1 owns interactive dispatch,
-the `run_generate` handler, and the process interruption policy.
+C2 implements batch `run_test` and `run_tree`. I1 adds no-source interactive
+dispatch, verified generation, and the process interruption policy.
 
 ## Domain contracts
 
@@ -51,7 +51,9 @@ leave stdout empty.
 
 `run_test` accepts keyword-only input_path, input_text, and start_symbol. Exactly
 one supplied source selects batch mode. An explicit empty string is a supplied
-source and can match an epsilon production. No-source dispatch remains part of I1.
+source and can match an epsilon production. With no source, `run_test` launches
+`run_repl` with the requested start and returns status 0 on normal termination.
+The REPL performs the initial grammar load in interactive mode.
 
 A Path of `-` reads stdin until EOF. Any other Path reads a UTF-8 file using a
 context manager with `newline=""`. For stdin, preserve received Python text;
@@ -66,17 +68,17 @@ Keep the rejected-result marker in this handler; generic main error handling
 cannot know whether a test result should be printed. Grammar and file failures leave stdout empty. Batch grammar warnings appear on
 stderr in declaration order.
 
-### generate (I1 acceptance criteria)
+### generate
 
-Load/validate/compile and call generate_inputs with the already validated
-GenerationOptions. Write only the complete verified batch to stdout. Separate
-multiple results with `\n\n` and terminate output with one newline. A single
-epsilon output is therefore one newline. Source strings can contain newlines;
-blank separators are a human presentation convention, not machine framing.
+`run_generate` loads, validates, and compiles the selected grammar and passes
+the validated options to `generate_inputs`. The generator returns the complete
+verified batch before the CLI writes it. The CLI separates results with two
+newlines and appends one newline after the last result. A single epsilon
+result is one newline. Source strings may contain newlines, so the separators
+serve human inspection.
 
-No banner, seed notice, grammar summary, Exrex warning, or progress indicator
-belongs in generated stdout. Emit grammar warnings to stderr. On failed
-generation, do not print an accumulated partial batch.
+Generated stdout contains source and its separators. Grammar warnings and
+generation errors use stderr. A failed generation leaves stdout empty.
 
 ### tree
 
@@ -104,10 +106,12 @@ Translate expected OSError/UnicodeError at the owning I/O boundary. Preserve
 standard argparse SystemExit behavior for help/version/usage. Treat direct handler
 source conflicts consistently with usage status 2.
 
-Define a deliberate Unix policy for BrokenPipeError and Ctrl+C before final
-release. Handle expected interruptions at the outer CLI boundary without Python
-tracebacks. Preserve the specification's four statuses unless a user authorizes
-conventional signal statuses. Do not introduce a new exit code implicitly.
+Both entry points share the outer `main` process boundary. A Ctrl+C that reaches
+the CLI returns status 3 and prints `operational error: Interrupted.` to stderr.
+The prompt editor consumes Ctrl+C during an edit and opens the next prompt.
+A broken output pipe returns status 3 silently, including when a buffered write
+fails during an explicit flush. Other output failures return status 3 and report
+an operational error when stderr is writable.
 
 Extract source-reading or load/compile functions only if completed handlers
 contain real duplication; do not create generic command classes or forwarding
@@ -158,14 +162,24 @@ non-UTF-8 input files produce status 3. Invalid grammar and direct-handler sourc
 conflicts produce status 2. The integration merge `1d7b126` passed all four
 checks with 360 tests. C2 has no unresolved check failures.
 
-I1 owns generation, no-source test dispatch, Unix interruptions, and scaffold
-removal.
+## I1 CLI verification
 
-## Remaining CLI verification
+The I1 CLI worktree started at `a3b3d300686e82d580b1c8791dc5bcd2bc483f5e`.
+Its editable installation used Python 3.12.3.
 
-I1 requires cross-command tests for interactive dispatch, exact generation
-counts and stdout, reproducible seeds, failure routing, and interruption status.
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 439 passed, including 84 CLI cases |
+| `python -m mypy` | Strict check passed, 24 source files |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | Passed, 42 files |
 
-Retain help/version tests outside the repository directory. Replace scaffold
-notice assertions with real command acceptance tests as each handler is completed.
-Never make help or version depend on loading a grammar or starting a terminal.
+Subprocess cases exercise both CLI entry points with seeded generation,
+exact output boundaries, grammar warnings, depth and verification failures,
+and a closed stdout pipe. A subprocess delivers SIGINT while reading stdin.
+A Prompt Toolkit pipe session exercises no-source dispatch, start selection,
+source testing, tree display, and normal exit. Initial grammar and file errors
+return their documented statuses before prompting.
+
+Cross-command interactive generation and scaffold removal remain at the
+combined I1 checkpoint. The CLI topic checks have no unresolved failures.

@@ -1,10 +1,14 @@
 """Behavioral checks for CLI entry points, arguments, and grammar validation."""
 
+import os
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from prompt_toolkit.application import create_app_session
+from prompt_toolkit.input.defaults import create_pipe_input
+from prompt_toolkit.output import DummyOutput
 
 from bnf_workbench import __version__
 from bnf_workbench.cli import (
@@ -96,18 +100,6 @@ def test_input_source_syntax_preserves_empty_and_multiline_strings(
     build_argument_parser().parse_args(arguments, namespace=parsed_arguments)
     assert parsed_arguments.input_path == expected_path
     assert parsed_arguments.input_text == expected_text
-
-
-@pytest.mark.parametrize("command", ["test", "generate"])
-def test_pending_commands_do_not_report_success(
-    command: str, capsys: pytest.CaptureFixture[str]
-) -> None:
-    arguments = [command, "language.bnf"]
-    assert main(arguments) == ExitStatus.OPERATION_FAILED
-    captured = capsys.readouterr()
-    assert captured.out == ""
-    assert "not implemented" in captured.err
-    assert "Traceback" not in captured.err
 
 
 @pytest.mark.parametrize("command", _ENTRY_POINTS)
@@ -431,3 +423,190 @@ def test_direct_batch_handlers_reject_missing_or_conflicting_sources(
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == "bnf: error: specify exactly one input file, -, or --string.\n" * 3
+
+
+@pytest.mark.parametrize("entry_point", _ENTRY_POINTS)
+def test_generate_prints_only_the_complete_seeded_batch_and_stderr_warnings(
+    entry_point: tuple[str, ...], tmp_path: Path
+) -> None:
+    grammar = tmp_path / "grammar.bnf"
+    grammar.write_text(
+        '<Unused> ::= "unused"\n'
+        '<Pair> ::= <Number> "+" <Number> | <Number> "-" <Number>\n'
+        "<Number> ::= /[0-9]{2}/\n",
+        encoding="utf-8",
+    )
+    arguments = (
+        "generate",
+        grammar.name,
+        "--start",
+        "<Pair>",
+        "--count",
+        "4",
+        "--seed",
+        "42",
+        "--max-depth",
+        "2",
+    )
+
+    result = _run_cli(entry_point, tmp_path, *arguments)
+    repeated = _run_cli(entry_point, tmp_path, *arguments)
+
+    assert result.returncode == repeated.returncode == ExitStatus.SUCCESS
+    assert result.stdout == repeated.stdout
+    assert result.stderr == repeated.stderr
+    assert result.stderr.count("grammar warning:") == 1
+    assert "<Unused> is unreachable from start symbol <Pair>" in result.stderr
+    assert result.stdout.endswith("\n")
+    samples = result.stdout.removesuffix("\n").split("\n\n")
+    assert len(samples) == 4
+    for sample in samples:
+        test = _run_cli(
+            entry_point, tmp_path, "test", grammar.name, "--start", "Pair", "--string", sample
+        )
+        assert test.returncode == ExitStatus.SUCCESS
+        assert test.stdout == "VALID\n"
+
+
+@pytest.mark.parametrize(
+    ("production", "expected"), [('"x"', "x\n"), ("E", "\n"), ('"a\\nb"', "a\nb\n")]
+)
+def test_generate_single_result_has_one_output_terminator(
+    tmp_path: Path, production: str, expected: str
+) -> None:
+    grammar = tmp_path / "grammar.bnf"
+    grammar.write_text(f"<Start> ::= {production}\n", encoding="utf-8")
+
+    result = _run_cli(_MODULE_COMMAND, tmp_path, "generate", grammar.name)
+
+    assert result.returncode == ExitStatus.SUCCESS
+    assert result.stdout == expected
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    ("grammar_text", "expected_error"),
+    [
+        ("<Start> ::= <Word>\n<Word> ::= /abc/\n", "requires depth 2"),
+        ('%ignore /x/\n<Start> ::= "x"\n', "parser rejected the last candidate"),
+        ("<Start> ::= /(?=a)a/\n", "uses a regex Exrex cannot generate"),
+    ],
+)
+def test_generate_failure_keeps_stdout_empty(
+    tmp_path: Path, grammar_text: str, expected_error: str
+) -> None:
+    grammar = tmp_path / "grammar.bnf"
+    grammar.write_text(grammar_text, encoding="utf-8")
+    is_lexical = "(?=" in grammar_text
+    start = ("--start", "Start") if is_lexical else ()
+
+    result = _run_cli(
+        _CONSOLE_COMMAND,
+        tmp_path,
+        "generate",
+        grammar.name,
+        "--count",
+        "3",
+        "--max-depth",
+        "1",
+        *start,
+    )
+
+    assert result.returncode == ExitStatus.OPERATION_FAILED
+    assert result.stdout == ""
+    assert "generation error:" in result.stderr
+    assert expected_error in result.stderr
+    assert "Traceback" not in result.stderr
+
+
+def test_no_source_test_opens_repl_and_forwards_start(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    grammar = tmp_path / "grammar.bnf"
+    grammar.write_text('<Root> ::= "x"\n<Word> ::= /[a-z]+/\n', encoding="utf-8")
+
+    with create_pipe_input() as pipe, create_app_session(input=pipe, output=DummyOutput()):
+        pipe.send_bytes(b":tree\rabc\r:quit\r")
+        pipe.close()
+        assert main(["test", str(grammar), "--start", "<Word>"]) == ExitStatus.SUCCESS
+
+    captured = capsys.readouterr()
+    assert "Start symbol: <Word>\n" in captured.out
+    assert 'VALID\n<Word>\n└── "abc"\n' in captured.out
+    assert "grammar warning: Rule <Root> is unreachable" in captured.err
+
+
+@pytest.mark.parametrize(
+    ("grammar_bytes", "status", "diagnostic"),
+    [
+        (None, ExitStatus.OPERATION_FAILED, "operational error: Could not read grammar file"),
+        (b"<Start> ::= <Missing>\n", ExitStatus.INVALID_GRAMMAR_OR_USAGE, "grammar error:"),
+    ],
+)
+def test_no_source_test_rejects_initial_failure_before_prompt(
+    tmp_path: Path, grammar_bytes: bytes | None, status: ExitStatus, diagnostic: str
+) -> None:
+    grammar = tmp_path / "grammar.bnf"
+    if grammar_bytes is not None:
+        grammar.write_bytes(grammar_bytes)
+
+    result = _run_cli(_MODULE_COMMAND, tmp_path, "test", grammar.name, input_text=":quit\n")
+
+    assert result.returncode == status
+    assert result.stdout == ""
+    assert diagnostic in result.stderr
+
+
+@pytest.mark.parametrize("entry_point", _ENTRY_POINTS)
+def test_closed_stdout_pipe_returns_operational_status_without_traceback(
+    entry_point: tuple[str, ...], tmp_path: Path
+) -> None:
+    grammar = tmp_path / "grammar.bnf"
+    grammar.write_text('<Start> ::= "x"\n', encoding="utf-8")
+    read_end, write_end = os.pipe()
+    os.close(read_end)
+    try:
+        result = subprocess.run(
+            [*entry_point, "generate", grammar.name],
+            cwd=tmp_path,
+            stdout=write_end,
+            stderr=subprocess.PIPE,
+            text=True,
+            encoding="utf-8",
+            check=False,
+            timeout=10,
+        )
+    finally:
+        os.close(write_end)
+
+    assert result.returncode == ExitStatus.OPERATION_FAILED
+    assert result.stderr == ""
+
+
+def test_sigint_during_batch_input_returns_operational_status(tmp_path: Path) -> None:
+    grammar = tmp_path / "grammar.bnf"
+    grammar.write_text("<Start> ::= E\n", encoding="utf-8")
+    script = """
+import io
+import signal
+import sys
+
+from bnf_workbench.cli import main
+
+
+class InterruptedInput(io.StringIO):
+    def read(self, size: int = -1) -> str:
+        signal.raise_signal(signal.SIGINT)
+        return super().read(size)
+
+
+signal.signal(signal.SIGINT, signal.default_int_handler)
+sys.stdin = InterruptedInput()
+raise SystemExit(main(["test", sys.argv[1], "-"]))
+"""
+
+    result = _run_cli((sys.executable, "-c", script), tmp_path, grammar.name)
+
+    assert result.returncode == ExitStatus.OPERATION_FAILED
+    assert result.stdout == ""
+    assert result.stderr == "operational error: Interrupted.\n"

@@ -6,10 +6,12 @@ See ``docs/implementation/cli.md`` for command behavior and implementation statu
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections.abc import Sequence
 from enum import IntEnum
 from pathlib import Path
+from typing import TextIO
 
 from bnf_workbench import __version__
 from bnf_workbench.diagnostics import (
@@ -21,10 +23,16 @@ from bnf_workbench.diagnostics import (
     WorkbenchError,
     format_diagnostic,
 )
-from bnf_workbench.generator import DEFAULT_COUNT, DEFAULT_MAX_DEPTH, GenerationOptions
+from bnf_workbench.generator import (
+    DEFAULT_COUNT,
+    DEFAULT_MAX_DEPTH,
+    GenerationOptions,
+    generate_inputs,
+)
 from bnf_workbench.grammar import SyntacticRule, validate_grammar
 from bnf_workbench.grammar_parser import load_grammar
-from bnf_workbench.parser import ParseResult, compile_parser
+from bnf_workbench.parser import CompiledParser, ParseResult, compile_parser
+from bnf_workbench.repl import run_repl
 from bnf_workbench.source import SourceText
 from bnf_workbench.tree import format_tree
 
@@ -67,7 +75,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     argument_parser = argparse.ArgumentParser(
         prog="bnf",
         description="Write, validate, test, and generate traditional BNF inputs.",
-        epilog="Development scaffold: generation and interactive testing are pending.",
+        epilog="Development scaffold: interactive generation is pending.",
     )
     argument_parser.add_argument("--version", action="version", version=f"bnf {__version__}")
     argument_parser.set_defaults(
@@ -137,6 +145,14 @@ def _print_warnings(warnings: tuple[Diagnostic, ...]) -> None:
         print(format_diagnostic(warning), file=sys.stderr)
 
 
+def _compile_grammar(grammar_path: Path, start_symbol: str | None) -> CompiledParser:
+    """Load, validate, and compile a grammar, then emit its warnings."""
+    validated = validate_grammar(load_grammar(grammar_path), start_symbol=start_symbol)
+    parser = compile_parser(validated)
+    _print_warnings(validated.warnings)
+    return parser
+
+
 def _read_source(input_source: Path | str) -> SourceText:
     """Read a file or stdin through EOF, or preserve explicitly supplied text."""
     if isinstance(input_source, str):
@@ -174,9 +190,7 @@ def _parse_batch(
     if input_source is None or (input_path is not None and input_text is not None):
         print("bnf: error: specify exactly one input file, -, or --string.", file=sys.stderr)
         return None
-    validated = validate_grammar(load_grammar(grammar_path), start_symbol=start_symbol)
-    parser = compile_parser(validated)
-    _print_warnings(validated.warnings)
+    parser = _compile_grammar(grammar_path, start_symbol)
     return parser.parse(_read_source(input_source))
 
 
@@ -187,19 +201,17 @@ def run_test(
     input_text: str | None = None,
     start_symbol: str | None = None,
 ) -> ExitStatus:
-    """Test one complete source and print its acceptance marker.
+    """Test a complete source or open an interactive session.
 
     A Path of '-' selects stdin. An empty input_text is a supplied empty input.
 
     Raises:
         GrammarError: If the grammar or selected start is invalid.
         OperationalError: If a file or stdin cannot be read.
-        NotImplementedError: If interactive testing is requested.
     """
     if input_path is None and input_text is None:
-        raise NotImplementedError(
-            "Interactive testing is not implemented; see docs/implementation/cli.md."
-        )
+        run_repl(grammar_path, start_symbol=start_symbol)
+        return ExitStatus.SUCCESS
     try:
         result = _parse_batch(grammar_path, input_path, input_text, start_symbol)
     except (LexicalError, InputSyntaxError) as error:
@@ -218,12 +230,17 @@ def run_generate(
     *,
     start_symbol: str | None = None,
 ) -> ExitStatus:
-    """Write verified generated sources to stdout without informational text.
+    """Write the complete verified batch, separated by blank lines.
 
     Raises:
-        NotImplementedError: Until the generate command is implemented.
+        GrammarError: If the grammar or selected start is invalid.
+        OperationalError: If the grammar file cannot be read.
+        GenerationError: If the whole batch cannot be verified.
     """
-    raise NotImplementedError("Generation is not implemented; see docs/implementation/cli.md.")
+    parser = _compile_grammar(grammar_path, start_symbol)
+    batch = generate_inputs(parser, options)
+    print("\n\n".join(batch))
+    return ExitStatus.SUCCESS
 
 
 def run_tree(
@@ -250,13 +267,8 @@ def run_tree(
     return ExitStatus.SUCCESS
 
 
-def main(arguments: Sequence[str] | None = None) -> int:
-    """Dispatch arguments and translate expected failures into Unix statuses.
-
-    None reads sys.argv. Argparse raises SystemExit for help, version, and
-    invalid usage. Unimplemented commands emit a message and return status 3.
-    Unexpected programming exceptions remain visible during development.
-    """
+def _dispatch(arguments: Sequence[str] | None) -> ExitStatus:
+    """Dispatch parsed arguments and present structured workbench errors."""
     parsed_arguments = CommandArguments()
     build_argument_parser().parse_args(arguments, namespace=parsed_arguments)
     try:
@@ -304,3 +316,49 @@ def main(arguments: Sequence[str] | None = None) -> int:
                 return ExitStatus.INPUT_REJECTED
             case _:
                 return ExitStatus.OPERATION_FAILED
+
+
+def _discard_stream_output(stream: TextIO) -> None:
+    """Prevent interpreter shutdown from retrying a failed output stream."""
+    with open(os.devnull, "wb") as sink:
+        os.dup2(sink.fileno(), stream.fileno())
+
+
+def _flush_output() -> None:
+    """Flush both process streams and retain the first write failure."""
+    failure: OSError | None = None
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except OSError as error:
+            _discard_stream_output(stream)
+            if failure is None:
+                failure = error
+    if failure is not None:
+        raise failure
+
+
+def main(arguments: Sequence[str] | None = None) -> int:
+    """Run one CLI command with stable statuses for Unix interruptions.
+
+    Argparse raises SystemExit for help, version, and invalid usage. Keyboard
+    interrupts outside the prompt editor and output failures return status 3.
+    """
+    try:
+        try:
+            return _dispatch(arguments)
+        finally:
+            _flush_output()
+    except BrokenPipeError:
+        return ExitStatus.OPERATION_FAILED
+    except (KeyboardInterrupt, OSError, UnicodeError) as error:
+        message = (
+            "Interrupted."
+            if isinstance(error, KeyboardInterrupt)
+            else f"Could not write command output. {error}"
+        )
+        try:
+            print(f"operational error: {message}", file=sys.stderr, flush=True)
+        except OSError:
+            _discard_stream_output(sys.stderr)
+        return ExitStatus.OPERATION_FAILED
