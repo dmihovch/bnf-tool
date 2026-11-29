@@ -29,8 +29,10 @@ The S1 assignment uses base revision `62a2f85` on
 | C0 | Integrated | Clean baseline; 43 tests, strict mypy, Ruff lint and formatting passed in `.venv` |
 | S1 | Integrated | Source/record boundary passed on this branch; 68 tests, strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3 |
 | F1 | Integrated | [PR #3](https://github.com/dmihovch/bnf-tool/pull/3) merged at `e03e34f`. The merged baseline passed 154 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
-| V1 | Ready for integration | 226 tests passed on Python 3.12.3 and 3.11.14. Strict mypy, Ruff lint and formatting passed in `.venv`. All three repository example grammars validated. |
-| T1 | Ready for integration | 254 tests passed, including 9 tree cases. Strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3. |
+| D1 | Integrated | [PR #5](https://github.com/dmihovch/bnf-tool/pull/5) merged at `75510c6`. The handoff recorded 173 passing tests, strict mypy, Ruff lint and formatting. |
+| V1 | Integrated | [PR #6](https://github.com/dmihovch/bnf-tool/pull/6) merged at `d90d88e`. The handoff recorded 226 passing tests on Python 3.12.3 and 3.11.14, strict mypy, Ruff lint and formatting, and validation of all three example grammars. |
+| T1 | Integrated | [PR #7](https://github.com/dmihovch/bnf-tool/pull/7) merged at `c098061`. The merged baseline passed 254 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
+| L1 | Ready for integration | 286 tests passed, including 32 lexer cases. Strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong
@@ -49,7 +51,7 @@ records the behavior, diagnostics, and acceptance results for
 
 V1 uses base revision `e03e34f` on `codex/v1-grammar-validation` and owns
 `src/bnf_workbench/grammar.py`, `tests/test_grammar.py`, and
-[the validation guide](docs/implementation/grammar.md). C0 provides the shared
+[the validation guide](docs/implementation/completed/grammar.md). C0 provides the shared
 contracts. S1 provides source positions and F1 provides grammar records in the
 example-file tests. V1 uses the existing diagnostic records. The coordinator
 owns shared status and guide references. The V1 guide records error cases and
@@ -69,9 +71,9 @@ before the functions producing those records are implemented.
 | C0 | Baseline and contract coordination | Immediately | Existing foundation checks | Assign owners, record boundaries, confirm baseline and existing design decisions |
 | S1 | [Source coordinates](docs/implementation/completed/source.md) | After C0 | No other implementation task | Correct original-text coordinates, line retrieval, EOF and CRLF behavior |
 | F1 | [BNF frontend](docs/implementation/completed/grammar_parser.md) | After C0, against existing grammar records | S1 | Strict BNF parsing, directives, decoding, spans, UTF-8 grammar loading |
-| V1 | [Grammar validation](docs/implementation/grammar.md) | After C0, using directly constructed records | No other implementation task | Resolved references, regex progress checks, selected starts, fixed-point analysis and warnings |
-| D1 | [Diagnostic rendering](docs/implementation/diagnostics.md) | After S1 | S1 | Plain-text diagnostics with aligned source context and no terminal side effects |
-| T1 | [Tree rendering](docs/implementation/tree.md) | After C0, using existing node and token records | No other implementation task | Concrete-tree display preserving lexical names, literals, nesting and epsilon |
+| V1 | [Grammar validation](docs/implementation/completed/grammar.md) | After C0, using directly constructed records | No other implementation task | Resolved references, regex progress checks, selected starts, fixed-point analysis and warnings |
+| D1 | [Diagnostic rendering](docs/implementation/completed/diagnostics.md) | After S1 | S1 | Plain-text diagnostics with aligned source context and no terminal side effects |
+| T1 | [Tree rendering](docs/implementation/completed/tree.md) | After C0, using existing node and token records | No other implementation task | Concrete-tree display preserving lexical names, literals, nesting and epsilon |
 | L1 | [Independent lexer](docs/implementation/lexer.md) | After S1 and V1 | S1 and V1 | Deterministic complete tokenization, ignored input, whitespace policy and exact spans |
 | C1 | [CLI check handler](docs/implementation/cli.md) | After F1, V1 and D1 | F1, V1 and D1 | First usable domain command: grammar validation, summary, warnings and statuses |
 | P1 | [Earley integration](docs/implementation/parser.md) | Translation and adapter preparation after C0; full parsing after L1 | S1, F1, V1 and L1 | Full-input parsing, custom token adapter, original-name trees and structured syntax errors |

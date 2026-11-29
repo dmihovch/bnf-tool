@@ -11,10 +11,7 @@ integration checkpoints.
 
 | Guide | Implementation file | Dependencies (records or behavior) |
 | --- | --- | --- |
-| [Diagnostics](diagnostics.md) | `diagnostics.py` | Source coordinates |
-| [Grammar model and validation](grammar.md) | `grammar.py` | Source and diagnostics |
 | [Independent lexer](lexer.md) | `lexer.py` | Validated grammar |
-| [Concrete trees](tree.md) | `tree.py` | Token record definitions |
 | [Earley parser](parser.md) | `parser.py` | Lexer and validated grammar |
 | [Random generation](generator.md) | `generator.py` | Parser and grammar analysis |
 | [Interactive testing](repl.md) | `repl.py` | Frontend, parser, generator, renderers |
@@ -27,12 +24,13 @@ integration checkpoints.
 | --- | --- | --- |
 | [Source coordinates](completed/source.md) | `source.py` | S1 integration and behavioral tests |
 | [BNF frontend](completed/grammar_parser.md) | `grammar_parser.py` | F1 integration at `e03e34f` and behavioral tests |
+| [Diagnostics](completed/diagnostics.md) | `diagnostics.py` | D1 integration at `75510c6` and behavioral tests |
+| [Grammar model and validation](completed/grammar.md) | `grammar.py` | V1 integration at `d90d88e` and behavioral tests |
+| [Concrete trees](completed/tree.md) | `tree.py` | T1 integration at `c098061` and behavioral tests |
 
-Grammar validation is ready for integration. Diagnostic rendering uses source
-indexing. Lexer integration requires source indexing and validation.
-Parser integration then enables generation and REPL work in parallel. Complete
-CLI handlers as their dependencies become available. The plan distinguishes
-preparation from accepted integration and assigns one writer to shared CLI files.
+Lexer integration requires source indexing and validation. Parser integration
+enables generation and REPL work. The plan specifies CLI dependencies and
+assigns one writer to shared CLI files.
 
 Shared invariants are defined in [contracts](../contracts.md). Active guides
 repeat the subset required by their concerns. The supplied full requirements

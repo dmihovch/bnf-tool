@@ -5,7 +5,7 @@
 T1 implements `format_tree` in `src/bnf_workbench/tree.py` and owns
 `tests/test_tree.py` and this guide. The task uses base revision `d90d88e` on
 `codex/t1-tree-rendering`. C0 supplies the tree and token records defined in
-[the shared contracts](../contracts.md#parser-and-concrete-trees).
+[the shared contracts](../../contracts.md#parser-and-concrete-trees).
 
 ## Input contract
 
@@ -74,9 +74,8 @@ Checks ran in the project `.venv` on Python 3.12.3.
 | `python -m ruff check .` | Passed |
 | `python -m ruff format --check .` | Passed, 38 files |
 
-## Integration handoff
+## Integration status
 
-T1 is ready for integration. There are no unresolved contract questions or
-verification failures. P1 owns conversion and verification of real parser
+T1 integrated at `c098061`. P1 owns conversion and verification of real parser
 results. C2 and R1 consume `format_tree` for batch and interactive output.
 Q1 owns verification across the supported Python versions.

@@ -7,7 +7,7 @@ V1 implements `validate_grammar(grammar, *, start_symbol=None)` in
 frontend or from typed callers. A successful `ValidatedGrammar` retains the
 original grammar, a normalized start name, and tuples of `RuleAnalysis` and
 warning diagnostics in declaration order. See the
-[grammar record contract](../contracts.md#grammar-model).
+[grammar record contract](../../contracts.md#grammar-model).
 
 ## Validation and diagnostics
 
@@ -81,8 +81,6 @@ load and validate all three repository example grammars through `load_grammar`.
 
 ## Integration status
 
-V1 is ready for integration using the existing public signatures and records.
-L1 owns the lexer runtime guard against actual zero-character matches. D1 owns
-diagnostic rendering, and C1 owns `bnf check` dispatch. The frontend, validation,
-and diagnostics checkpoint requires those C1 and D1 implementations. No V1
-verification failure remains at handoff.
+V1 integrated at `d90d88e`. L1 owns the lexer runtime guard against actual
+zero-character matches. C1 owns `bnf check` dispatch and its integration
+checkpoint with the frontend, validation, and diagnostics.

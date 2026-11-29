@@ -1,7 +1,7 @@
 """Backend-independent concrete parse trees and plain-text rendering.
 
 Rule nesting, token categories, punctuation, and explicit epsilon are retained.
-See ``docs/implementation/tree.md`` for node and display invariants.
+See ``docs/implementation/completed/tree.md`` for node and display invariants.
 """
 
 from __future__ import annotations
