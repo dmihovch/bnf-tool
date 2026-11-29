@@ -13,7 +13,6 @@ integration checkpoints.
 | --- | --- | --- |
 | [Diagnostics](diagnostics.md) | `diagnostics.py` | Source coordinates |
 | [Grammar model and validation](grammar.md) | `grammar.py` | Source and diagnostics |
-| [BNF frontend](grammar_parser.md) | `grammar_parser.py` | Grammar record definitions |
 | [Independent lexer](lexer.md) | `lexer.py` | Validated grammar |
 | [Concrete trees](tree.md) | `tree.py` | Token record definitions |
 | [Earley parser](parser.md) | `parser.py` | Lexer and validated grammar |
@@ -27,11 +26,10 @@ integration checkpoints.
 | Guide | Implementation file | Evidence |
 | --- | --- | --- |
 | [Source coordinates](completed/source.md) | `source.py` | S1 integration and behavioral tests |
+| [BNF frontend](completed/grammar_parser.md) | `grammar_parser.py` | F1 integration at `e03e34f` and behavioral tests |
 
-Source-coordinate indexing is integrated. The BNF frontend is ready for
-integration. Validation and tree rendering can begin against existing records.
-Diagnostic rendering uses source indexing. Lexer integration requires source
-indexing and validation.
+Grammar validation is ready for integration. Diagnostic rendering uses source
+indexing. Lexer integration requires source indexing and validation.
 Parser integration then enables generation and REPL work in parallel. Complete
 CLI handlers as their dependencies become available. The plan distinguishes
 preparation from accepted integration and assigns one writer to shared CLI files.

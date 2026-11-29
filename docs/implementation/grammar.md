@@ -1,105 +1,88 @@
 # Grammar representation and validation
 
-## Owned concern
+## Public boundary
 
-Implement semantic validation and fixed-point analysis in
-`src/bnf_workbench/grammar.py`. The records already exist. `validate_grammar`
-remains a stub. BNF scanning belongs to `grammar_parser.py`; input matching belongs
-to `lexer.py`. This module does not import Lark, Prompt Toolkit, or Exrex.
+V1 implements `validate_grammar(grammar, *, start_symbol=None)` in
+`src/bnf_workbench/grammar.py`. It accepts `Grammar` records from the BNF
+frontend or from typed callers. A successful `ValidatedGrammar` retains the
+original grammar, a normalized start name, and tuples of `RuleAnalysis` and
+warning diagnostics in declaration order. See the
+[grammar record contract](../contracts.md#grammar-model).
 
-## Required input and output
+## Validation and diagnostics
 
-`Grammar` contains its original `SourceText`, a tuple of syntactic and lexical
-rules in mixed declaration order, a whitespace mode, and ordered ignored regex
-patterns. A `SymbolReference` has a bare case-sensitive name and a grammar span.
-A `Literal` has decoded nonempty text and a span including quotes. An
-`Alternative` contains an ordered tuple of these symbols; an empty tuple means
-the frontend encountered explicit `E` or `ε`.
+Validation raises one `GrammarError` with a `grammar` category and a source span.
+Checks run in this order.
 
-`SyntacticRule(name, alternatives, span)` defines one or more alternatives.
-`LexicalRule(name, RegexPattern(expression, span), span)` defines one regex.
-The parser preserves duplicate definitions; validation reports the second one.
+1. Index rules in mixed declaration order. Names match
+   `[A-Za-z_][A-Za-z0-9_-]*`. `grammar.duplicate_rule` points to the later
+   declaration and reports the line and column of the first one.
+2. Check record structure. Syntactic definitions require alternatives, with an
+   empty symbol sequence representing epsilon. Literal terminals require nonempty
+   text. All spans must refer to the original `SourceText` instance. A foreign
+   span produces `grammar.invalid_span` at its enclosing record or grammar EOF.
+3. Resolve all references, including forward references and references in
+   unreachable rules. `grammar.undefined_symbol` points to the original
+   reference and preserves its case-sensitive name.
+4. Compile lexical patterns in rule order, then compile `%ignore` patterns in
+   directive order, using `re.compile` with no implicit flags. Compilation
+   failures produce `grammar.invalid_regex` at the pattern span.
+5. Require a positive lower bound on consumed characters for each pattern.
+   `grammar.zero_length_regex` points to the responsible pattern, including
+   assertion-only patterns that require nonempty context such as `(?=a)` and
+   `(?<=a)`. A pattern with positive width can use assertions, inline flags,
+   backreferences, atomic groups, and possessive quantifiers.
+6. Select the start, compute rule analysis, and report reachability warnings.
 
-`validate_grammar(grammar, *, start_symbol=None)` returns
-`ValidatedGrammar(grammar, normalized_start, analysis, warnings)`. Analysis is a
-tuple of `RuleAnalysis(name, is_nullable, minimum_depth)` in declaration order.
-Minimum depth is None for an unproductive rule. Warnings contain structured
-`Diagnostic` records. Expected failures raise `GrammarError` with source spans.
+The width check uses CPython's private `re._parser` inside `_validate_patterns`.
+It rejects any pattern whose computed lower bound is zero, including cases
+where the engine's width calculation includes an infeasible branch. Validation
+does not solve regex-language satisfiability or check conflicts between tokens.
 
-## Validation order
+## Start selection and rule analysis
 
-1. Build a name index while preserving declaration order. Validate rule names
-   against `[A-Za-z_][A-Za-z0-9_-]*`. Reject duplicate definitions at the later
-   rule and cite the earlier position in the explanation where useful.
-2. Validate record structure: syntactic rules need alternatives; literal values
-   are nonempty; symbol references and alternative spans belong to this grammar.
-   The public model is typed, but callers can construct semantically invalid
-   records without using the frontend.
-3. Resolve every reference against the complete index, including forward
-   references. Report the original reference span for an undefined name.
-4. Compile lexical and ignored regexes with Python `re` and no implicit flags.
-   Translate `re.error` into `grammar.invalid_regex` at the pattern span.
-5. Reject patterns capable of zero-character lexical matches. Include empty
-   patterns, optional-only patterns, anchors, and context-dependent lookarounds.
-6. Select and normalize the start symbol, then calculate analysis and warnings.
+An explicit start can name a syntactic or lexical rule. The validator trims
+outer argument whitespace and removes one matching pair of angle brackets.
+Names inside the brackets preserve case and spacing. The first syntactic rule
+is the default. A lexical-only grammar requires an explicit start.
+`grammar.invalid_start` is anchored at grammar EOF because the selection is
+external to the grammar text.
 
-The regex progress implementation must not claim `pattern.match("") is None`
-proves progress. `(?=a)` is zero-width only in a nonempty context. Investigate a
-minimum-consumed-width analysis with explicit Python-version coverage; isolate
-any unavoidable regex-parser inspection behind one private implementation seam.
-Do not add a second regex engine. The lexer must also reject an actual
-zero-length match at runtime. Regexes consuming characters around assertions must
-remain usable when their minimum consumed width is positive.
+The fixed-point work queue revisits a syntactic rule when one of its referenced
+rules gains nullability or a better minimum depth. Lexical rules are nonnullable
+with depth one. An alternative is nullable when each symbol is a nullable
+reference. Epsilon is nullable, and a literal prevents its alternative from being
+nullable. A productive alternative has a finite depth for every referenced rule.
+Its depth is one plus the maximum referenced depth, or one when it contains no
+references. Each rule receives the lowest depth among its productive
+alternatives, or `None` if it has none.
 
-Validation may recompile regexes that the lexer later compiles into its reusable
-configuration. Do not add a global compilation cache or backend state to the
-shared grammar model solely to avoid this load-time work.
+`grammar.nonproductive_start` points to the selected rule when it has no finite
+derivation. Recursive and ambiguous grammars are accepted when the selected
+start is productive. A separate traversal follows all references from the
+selected start, including references in unproductive alternatives. Each
+unreachable declaration receives a `grammar.unreachable_rule` warning at its
+own span, in declaration order.
 
-## Start selection
+## Verification
 
-Accept a bare rule name or exactly one matching pair of angle brackets, with
-outer command-argument whitespace trimmed. Reject malformed names and missing
-symbols with `grammar.invalid_start`. Preserve case. Explicit starts may select
-syntactic or lexical rules.
+`tests/test_grammar.py` covers directly constructed records, reference resolution,
+diagnostic locations, lexical and ignored regex progress, start overrides,
+recursive fixed points, unreachable warnings, and a 1,200-rule chain. The tests
+load and validate all three repository example grammars through `load_grammar`.
 
-Without an override, choose the first syntactic rule. Earlier lexical rules do
-not affect that selection. A lexical-only grammar without an override has no
-default start and fails with a diagnostic requesting `--start`.
+| Environment | Command | Result |
+| --- | --- | --- |
+| Project `.venv`, Python 3.12.3 | `python -m pytest` | 226 passed, including 72 V1 cases |
+| Project `.venv`, Python 3.12.3 | `python -m mypy` | Strict check passed |
+| Project `.venv`, Python 3.12.3 | `python -m ruff check .` | Passed |
+| Project `.venv`, Python 3.12.3 | `python -m ruff format --check .` | Passed |
+| Temporary virtual environment with the local package installed, Python 3.11.14 | `python -m pytest` | 226 passed, including the console entry point |
 
-## Fixed-point analyses
+## Integration status
 
-Calculate facts over named references without recursive Python traversal:
-
-- Lexical rules are nonnullable with minimum depth 1 after progress validation.
-- A syntactic rule is nullable if any alternative consists entirely of nullable
-  references and contains no literal. Empty alternatives are nullable.
-- A syntactic alternative is productive when every referenced rule has a known
-  finite minimum depth. Literals need no rule application.
-- Its candidate depth is `1 + max(referenced minimum depths, default=0)`.
-- A rule's minimum depth is the minimum candidate among productive alternatives.
-  Iterate until no value changes. Cycles without a terminating alternative
-  remain unproductive; cycles with a base case obtain finite values.
-
-Reject the selected start only if it has no finite derivation. Do not reject
-left recursion, mutual recursion, ambiguity, nullable rules, or unproductive
-rules that cannot prevent the chosen start from terminating. Add unreachable
-rule warnings using graph reachability from the selected start. Do not compute
-FIRST/FOLLOW sets, LL(1) tables, or ambiguity analysis.
-
-## Errors and tests
-
-Return one useful error per validation call. Use codes for duplicate names,
-undefined symbols, invalid regexes, zero-length regexes, invalid starts, and
-nonproductive starts. Preserve user BNF names and exact source positions.
-
-Extend `tests/test_grammar.py` with forward references, duplicate definitions,
-case-sensitive names, hyphen/underscore names, lexical default-start exclusion,
-both override forms, lexical-only starts, no-start grammars, invalid patterns,
-`a*`, `(?=a)`, `(?<=a)`, nullable/mutually recursive cycles, left recursion with a
-base case, ambiguous productive grammars, unreachable warnings, and nonproductive
-selected starts. Assert minimum depths for epsilon, lexical, literal-only, and
-nested rules; a rule referencing a lexical rule has minimum depth at least 2.
-
-For grammar-level productivity, treat nonzero-width regex tokens as lexical
-leaves. Exhaustive regex-language satisfiability and lexer-conflict analysis are
-outside this validation pass; generation must handle exhausted retries safely.
+V1 is ready for integration using the existing public signatures and records.
+L1 owns the lexer runtime guard against actual zero-character matches. D1 owns
+diagnostic rendering, and C1 owns `bnf check` dispatch. The frontend, validation,
+and diagnostics checkpoint requires those C1 and D1 implementations. No V1
+verification failure remains at handoff.

@@ -11,8 +11,10 @@ work. Shared contracts are defined with typed records. Source indexing retains
 original text, retrieves logical lines, and supports Unicode code points, tabs,
 LF, CR, CRLF, and EOF positions. The BNF frontend loads UTF-8 grammar files and
 parses traditional productions, regex definitions, and directives into grammar
-records with source spans. Grammar validation, input tokenization, Earley
-parsing, generation, tree formatting, and interactive operation remain pending.
+records with source spans. Grammar validation resolves references, checks regex
+progress, selects a productive start, and reports unreachable rules. Input
+tokenization, Earley parsing, generation, tree formatting, and interactive
+operation remain pending.
 
 Invoking a domain command currently writes an implementation notice to stderr
 and exits with status 3. No grammar or source input is reported as valid.
