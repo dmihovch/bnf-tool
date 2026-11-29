@@ -11,6 +11,8 @@ from enum import StrEnum
 
 from bnf_workbench.source import SourceSpan
 
+_TAB_STOP = 4
+
 
 class DiagnosticCategory(StrEnum):
     """The stage responsible for a user-visible failure."""
@@ -83,13 +85,60 @@ class OperationalError(WorkbenchError):
     """An expected filesystem, encoding, or terminal operation failure."""
 
 
+def _escape_character(character: str) -> str:
+    """Keep printable characters and show nonprintable characters as escapes."""
+    return character if character.isprintable() else ascii(character)[1:-1]
+
+
+def _escape_text(text: str) -> str:
+    """Make untrusted text safe to display on a single line."""
+    if text.isprintable():
+        return text
+    return "".join(_escape_character(character) for character in text)
+
+
+def _format_source_context(span: SourceSpan) -> tuple[str, str]:
+    """Return the first source line and its aligned caret underline."""
+    source_line = span.source.line_text(span.start.line)
+    start_column = span.start.column - 1
+    end_column = span.end.column - 1 if span.start.line == span.end.line else len(source_line)
+    displayed_characters: list[str] = []
+    display_column = 0
+    caret_indent = 0
+    caret_width = 0
+    for column, character in enumerate(source_line):
+        if character == "\t":
+            displayed = " " * (_TAB_STOP - display_column % _TAB_STOP)
+        else:
+            displayed = _escape_character(character)
+        displayed_characters.append(displayed)
+        display_column += len(displayed)
+        if column < start_column:
+            caret_indent = display_column
+        elif column < end_column:
+            caret_width = display_column - caret_indent
+
+    return "".join(displayed_characters), " " * caret_indent + "^" * max(1, caret_width)
+
+
 def format_diagnostic(diagnostic: Diagnostic) -> str:
-    """Render a diagnostic with source context, without a trailing newline.
+    """Render plain text with optional source context and no trailing newline."""
+    heading = f"{diagnostic.category} {diagnostic.severity}: {_escape_text(diagnostic.message)}"
+    if diagnostic.span is None:
+        lines = [heading]
+    else:
+        span = diagnostic.span
+        source_name = _escape_text(span.source.name)
+        location = f"{source_name}:{span.start.line}:{span.start.column}"
+        lines = [f"{location}: {heading}", "", *_format_source_context(span)]
 
-    The formatter returns plain text and performs no stream writes. See the
-    module guide for tab alignment, EOF carets, and expected-token ordering.
+    if diagnostic.expected:
+        labels = ", ".join(_escape_text(label) for label in dict.fromkeys(diagnostic.expected))
+        lines.append(f"Expected: {labels}")
+    if diagnostic.found is not None:
+        quoted = diagnostic.found.replace("\\", "\\\\").replace('"', '\\"')
+        lines.append(f'Found: "{_escape_text(quoted)}"')
+    elif diagnostic.category is DiagnosticCategory.SYNTAX:
+        lines.append("Found: end of input")
 
-    Raises:
-        NotImplementedError: Until diagnostic rendering is implemented.
-    """
-    raise NotImplementedError("Diagnostic rendering: docs/implementation/diagnostics.md")
+    return "\n".join(lines)
