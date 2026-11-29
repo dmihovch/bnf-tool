@@ -10,7 +10,8 @@ validation and warnings, and D1 supplies diagnostic formatting.
 
 The CLI exposes four primary subcommands (`check`, `test`, `generate`, and
 `tree`). `argparse` owns usage errors, help, version, and option validation.
-The `run_test`, `run_generate`, and `run_tree` handlers remain pending.
+C2 implements batch `run_test` and `run_tree`. I1 owns interactive dispatch,
+the `run_generate` handler, and the process interruption policy.
 
 ## Domain contracts
 
@@ -49,9 +50,8 @@ leave stdout empty.
 ### test
 
 `run_test` accepts keyword-only input_path, input_text, and start_symbol. Exactly
-one supplied source is allowed. No source launches run_repl and returns SUCCESS
-on normal session termination. Test for `input_text is not None`, because an
-empty string is an explicitly supplied input to an epsilon grammar.
+one supplied source selects batch mode. An explicit empty string is a supplied
+source and can match an epsilon production. No-source dispatch remains part of I1.
 
 A Path of `-` reads stdin until EOF. Any other Path reads a UTF-8 file using a
 context manager with `newline=""`. For stdin, preserve received Python text;
@@ -63,10 +63,10 @@ For a supplied source, load/validate/compile the grammar once and parse the
 complete source once. Print VALID on acceptance. On lexical or syntax rejection,
 print INVALID to stdout, emit its diagnostic to stderr, and return INPUT_REJECTED.
 Keep the rejected-result marker in this handler; generic main error handling
-cannot know whether a test result should be printed. Grammar and file failures
-do not print VALID or INVALID.
+cannot know whether a test result should be printed. Grammar and file failures leave stdout empty. Batch grammar warnings appear on
+stderr in declaration order.
 
-### generate
+### generate (I1 acceptance criteria)
 
 Load/validate/compile and call generate_inputs with the already validated
 GenerationOptions. Write only the complete verified batch to stdout. Separate
@@ -80,12 +80,11 @@ generation, do not print an accumulated partial batch.
 
 ### tree
 
-Require exactly one file, stdin marker, or --string input. The argument parser
-already enforces this; direct API calls must reject missing/conflicting sources
-as usage errors rather than launching interactive mode. Parse once and print the
-concrete tree. Retain all literal punctuation and epsilon through the tree API.
-Rejected tree input emits its diagnostic to stderr and returns INPUT_REJECTED;
-it does not print the test command's INVALID marker or a partial tree.
+`run_tree` requires exactly one file, stdin marker, or `--string` input. Both
+argparse and the direct handler report usage status 2 for missing or conflicting
+sources. The handler parses once and prints the concrete tree, preserving literal
+punctuation, original lexical names, and epsilon. On rejection it emits the
+diagnostic to stderr, returns INPUT_REJECTED, and leaves stdout empty.
 
 ## Streams, errors, and process behavior
 
@@ -138,13 +137,33 @@ C1 integrated through [PR #9](https://github.com/dmihovch/bnf-tool/pull/9) at
 checks above on that commit in the integration worktree. C2 owns the batch
 handlers. I1 owns generation, interactive dispatch, and Unix interruptions.
 
+## C2 verification
+
+C2 started at accepted P1 commit `58f5a3eeb112f0fd1a515ad9e69aba7cd38e4ff9`.
+Its editable installation in the C2 worktree used Python 3.12.3.
+
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 360 passed, including 72 CLI cases |
+| `python -m mypy` | Strict check passed, 22 source files |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | Passed, 40 files |
+
+The CLI cases cover both installed entry points, UTF-8 and CRLF preservation
+through file, string, and stdin inputs, explicit empty strings, epsilon trees,
+literal punctuation, both start-name forms, and stderr warning routing. The
+rejection cases exercise unexpected tokens, original CRLF EOF positions, and
+lexical errors with the source name appropriate to each input mode. Missing and
+non-UTF-8 input files produce status 3. Invalid grammar and direct-handler source
+conflicts produce status 2. C2 has no unresolved check failures.
+
+I1 owns generation, no-source test dispatch, Unix interruptions, and scaffold
+removal.
+
 ## Remaining CLI verification
 
-Extend `tests/test_cli.py` with subprocess cases for batch and interactive
-dispatch, file/string/stdin acceptance, empty `--string`, stdin `-`, alternate
-starts, VALID/INVALID routing, syntax and lexical errors, source file failures,
-generation counts, reproducible seeds, generation stdout, concrete trees,
-warnings, and missing or conflicting sources.
+I1 requires cross-command tests for interactive dispatch, exact generation
+counts and stdout, reproducible seeds, failure routing, and interruption status.
 
 Retain help/version tests outside the repository directory. Replace scaffold
 notice assertions with real command acceptance tests as each handler is completed.

@@ -7,7 +7,14 @@ from pathlib import Path
 import pytest
 
 from bnf_workbench import __version__
-from bnf_workbench.cli import CommandArguments, ExitStatus, build_argument_parser, main
+from bnf_workbench.cli import (
+    CommandArguments,
+    ExitStatus,
+    build_argument_parser,
+    main,
+    run_test,
+    run_tree,
+)
 
 _MODULE_COMMAND = (sys.executable, "-m", "bnf_workbench")
 _CONSOLE_COMMAND = (str(Path(sys.executable).parent / "bnf"),)
@@ -19,11 +26,12 @@ _EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 
 def _run_cli(
-    command: tuple[str, ...], directory: Path, *arguments: str
+    command: tuple[str, ...], directory: Path, *arguments: str, input_text: str | None = None
 ) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
         [*command, *arguments],
         cwd=directory,
+        input=input_text,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -90,13 +98,11 @@ def test_input_source_syntax_preserves_empty_and_multiline_strings(
     assert parsed_arguments.input_text == expected_text
 
 
-@pytest.mark.parametrize("command", ["test", "generate", "tree"])
+@pytest.mark.parametrize("command", ["test", "generate"])
 def test_pending_commands_do_not_report_success(
     command: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
     arguments = [command, "language.bnf"]
-    if command == "tree":
-        arguments.extend(["--string", ""])
     assert main(arguments) == ExitStatus.OPERATION_FAILED
     captured = capsys.readouterr()
     assert captured.out == ""
@@ -260,3 +266,168 @@ def test_check_prints_read_failures_only_on_stderr(tmp_path: Path, contents: byt
         f"operational error: Could not read grammar file {grammar_path.name!r}."
     )
     assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("entry_point", _ENTRY_POINTS)
+@pytest.mark.parametrize(
+    ("command", "expected"),
+    [("test", "VALID\n"), ("tree", '<Line>\n└── "é\\r\\nend"\n')],
+)
+@pytest.mark.parametrize("source", ["file", "string", "stdin"])
+def test_batch_parses_each_input_source_without_newline_translation(
+    entry_point: tuple[str, ...],
+    command: str,
+    expected: str,
+    source: str,
+    tmp_path: Path,
+) -> None:
+    grammar = tmp_path / "language.bnf"
+    grammar.write_text('%whitespace significant\n<Line> ::= "é\\r\\nend"\n', encoding="utf-8")
+    input_text = "é\r\nend"
+    stdin = None
+    arguments: tuple[str, ...]
+    if source == "file":
+        input_path = tmp_path / "source text"
+        input_path.write_bytes(input_text.encode())
+        arguments = (input_path.name,)
+    elif source == "string":
+        arguments = ("--string", input_text)
+    else:
+        (tmp_path / "-").write_bytes(b"unused")
+        arguments = ("-",)
+        stdin = input_text
+
+    result = _run_cli(entry_point, tmp_path, command, grammar.name, *arguments, input_text=stdin)
+
+    assert result.returncode == ExitStatus.SUCCESS
+    assert result.stdout == expected
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize(
+    ("command", "expected"), [("test", "VALID\n"), ("tree", "<Empty>\n└── ε\n")]
+)
+def test_batch_treats_empty_string_as_a_source(tmp_path: Path, command: str, expected: str) -> None:
+    grammar = tmp_path / "epsilon.bnf"
+    grammar.write_text("<Empty> ::= E\n", encoding="utf-8")
+
+    result = _run_cli(_MODULE_COMMAND, tmp_path, command, grammar.name, "--string", "")
+
+    assert result.returncode == ExitStatus.SUCCESS
+    assert result.stdout == expected
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize("start", ["Word", "<Word>"])
+def test_tree_preserves_selected_lexical_start_and_routes_warnings(
+    tmp_path: Path, start: str
+) -> None:
+    grammar = tmp_path / "language.bnf"
+    grammar.write_text('<Root> ::= <Word> ";"\n<Word> ::= /[a-z]+/\n', encoding="utf-8")
+
+    result = _run_cli(
+        _CONSOLE_COMMAND, tmp_path, "tree", grammar.name, "--start", start, "--string", "abc"
+    )
+
+    assert result.returncode == ExitStatus.SUCCESS
+    assert result.stdout == '<Word>\n└── "abc"\n'
+    assert "grammar warning: Rule <Root> is unreachable from start symbol <Word>." in result.stderr
+
+
+def test_tree_prints_literal_punctuation_and_original_token_names(tmp_path: Path) -> None:
+    result = _run_cli(
+        _MODULE_COMMAND, tmp_path, "tree", str(_EXAMPLES / "arithmetic.bnf"), "--string", "1+2"
+    )
+
+    assert result.returncode == ExitStatus.SUCCESS
+    assert "<integer>\n" in result.stdout
+    assert '"1"\n' in result.stdout
+    assert '"+"\n' in result.stdout
+    assert '"2"\n' in result.stdout
+    assert result.stderr == ""
+
+
+@pytest.mark.parametrize("command", ["test", "tree"])
+@pytest.mark.parametrize(
+    ("source", "diagnostic"),
+    [
+        ("string", "<string>:1:1: lexical error:"),
+        ("file", "source.c:2:2: syntax error: Unexpected token."),
+        ("stdin", "<stdin>:2:1: syntax error: Unexpected end of input."),
+    ],
+)
+def test_batch_rejection_reports_source_location_and_only_test_prints_invalid(
+    tmp_path: Path, command: str, source: str, diagnostic: str
+) -> None:
+    grammar = tmp_path / "language.bnf"
+    grammar.write_text('<Root> ::= "x" ";"\n', encoding="utf-8")
+    stdin = None
+    arguments: tuple[str, ...]
+    if source == "string":
+        arguments = ("--string", "@")
+    elif source == "file":
+        input_path = tmp_path / "source.c"
+        input_path.write_bytes(b"x\r\n;;")
+        arguments = (input_path.name,)
+    else:
+        arguments = ("-",)
+        stdin = "x\r\n"
+
+    result = _run_cli(
+        _MODULE_COMMAND, tmp_path, command, grammar.name, *arguments, input_text=stdin
+    )
+
+    assert result.returncode == ExitStatus.INPUT_REJECTED
+    assert result.stdout == ("INVALID\n" if command == "test" else "")
+    assert result.stderr.startswith(diagnostic)
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("command", ["test", "tree"])
+@pytest.mark.parametrize(
+    "contents", [pytest.param(None, id="missing"), pytest.param(b"\xff", id="invalid-utf8")]
+)
+def test_batch_source_read_failure_has_no_result(
+    tmp_path: Path, command: str, contents: bytes | None
+) -> None:
+    grammar = tmp_path / "language.bnf"
+    grammar.write_text("<Root> ::= E\n", encoding="utf-8")
+    source = tmp_path / "source.c"
+    if contents is not None:
+        source.write_bytes(contents)
+
+    result = _run_cli(_CONSOLE_COMMAND, tmp_path, command, grammar.name, source.name)
+
+    assert result.returncode == ExitStatus.OPERATION_FAILED
+    assert result.stdout == ""
+    assert result.stderr.startswith("operational error: Could not read input file 'source.c'.")
+    assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("command", ["test", "tree"])
+def test_batch_grammar_failure_has_no_result(tmp_path: Path, command: str) -> None:
+    grammar = tmp_path / "language.bnf"
+    grammar.write_text("<Root> ::= <Missing>\n", encoding="utf-8")
+
+    result = _run_cli(_MODULE_COMMAND, tmp_path, command, grammar.name, "--string", "")
+
+    assert result.returncode == ExitStatus.INVALID_GRAMMAR_OR_USAGE
+    assert result.stdout == ""
+    assert "grammar error: Undefined symbol <Missing>." in result.stderr
+
+
+def test_direct_batch_handlers_reject_missing_or_conflicting_sources(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    grammar = Path("unused.bnf")
+
+    assert run_tree(grammar) == ExitStatus.INVALID_GRAMMAR_OR_USAGE
+    for handler in (run_test, run_tree):
+        assert (
+            handler(grammar, input_path=Path("-"), input_text="")
+            == ExitStatus.INVALID_GRAMMAR_OR_USAGE
+        )
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "bnf: error: specify exactly one input file, -, or --string.\n" * 3

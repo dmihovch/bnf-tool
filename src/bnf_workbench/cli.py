@@ -1,7 +1,6 @@
 """Argument parsing, command dispatch, and Unix exit status ownership.
 
-The check command validates grammar files. See ``docs/implementation/cli.md``
-for command behavior and implementation status.
+See ``docs/implementation/cli.md`` for command behavior and implementation status.
 """
 
 from __future__ import annotations
@@ -14,13 +13,20 @@ from pathlib import Path
 
 from bnf_workbench import __version__
 from bnf_workbench.diagnostics import (
+    Diagnostic,
     DiagnosticCategory,
+    InputSyntaxError,
+    LexicalError,
+    OperationalError,
     WorkbenchError,
     format_diagnostic,
 )
 from bnf_workbench.generator import DEFAULT_COUNT, DEFAULT_MAX_DEPTH, GenerationOptions
 from bnf_workbench.grammar import SyntacticRule, validate_grammar
 from bnf_workbench.grammar_parser import load_grammar
+from bnf_workbench.parser import ParseResult, compile_parser
+from bnf_workbench.source import SourceText
+from bnf_workbench.tree import format_tree
 
 
 class ExitStatus(IntEnum):
@@ -61,7 +67,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     argument_parser = argparse.ArgumentParser(
         prog="bnf",
         description="Write, validate, test, and generate traditional BNF inputs.",
-        epilog="Development scaffold: test, generate, and tree are pending.",
+        epilog="Development scaffold: generation and interactive testing are pending.",
     )
     argument_parser.add_argument("--version", action="version", version=f"bnf {__version__}")
     argument_parser.set_defaults(
@@ -121,9 +127,57 @@ def run_check(grammar_path: Path, *, start_symbol: str | None = None) -> ExitSta
         f"Lexical rules: {len(rules) - syntactic_count}\n"
         f"Productions: {production_count}"
     )
-    for warning in validated.warnings:
-        print(format_diagnostic(warning), file=sys.stderr)
+    _print_warnings(validated.warnings)
     return ExitStatus.SUCCESS
+
+
+def _print_warnings(warnings: tuple[Diagnostic, ...]) -> None:
+    """Write grammar warnings in declaration order."""
+    for warning in warnings:
+        print(format_diagnostic(warning), file=sys.stderr)
+
+
+def _read_source(input_source: Path | str) -> SourceText:
+    """Read a file or stdin through EOF, or preserve explicitly supplied text."""
+    if isinstance(input_source, str):
+        return SourceText(input_source)
+
+    is_stdin = input_source == Path("-")
+    source_name = "<stdin>" if is_stdin else str(input_source)
+    try:
+        if is_stdin:
+            text = sys.stdin.read()
+        else:
+            with input_source.open(encoding="utf-8", newline="") as input_file:
+                text = input_file.read()
+    except (OSError, UnicodeError) as error:
+        description = "stdin" if is_stdin else f"input file {source_name!r}"
+        reason = error.strerror if isinstance(error, OSError) else str(error)
+        raise OperationalError(
+            Diagnostic(
+                "operational.read_failed",
+                DiagnosticCategory.OPERATIONAL,
+                f"Could not read {description}. {reason or error}",
+            )
+        ) from error
+    return SourceText(text, name=source_name)
+
+
+def _parse_batch(
+    grammar_path: Path,
+    input_path: Path | None,
+    input_text: str | None,
+    start_symbol: str | None,
+) -> ParseResult | None:
+    """Parse one batch source, returning None for invalid direct-handler usage."""
+    input_source = input_text if input_text is not None else input_path
+    if input_source is None or (input_path is not None and input_text is not None):
+        print("bnf: error: specify exactly one input file, -, or --string.", file=sys.stderr)
+        return None
+    validated = validate_grammar(load_grammar(grammar_path), start_symbol=start_symbol)
+    parser = compile_parser(validated)
+    _print_warnings(validated.warnings)
+    return parser.parse(_read_source(input_source))
 
 
 def run_test(
@@ -133,14 +187,29 @@ def run_test(
     input_text: str | None = None,
     start_symbol: str | None = None,
 ) -> ExitStatus:
-    """Test one complete source, or launch the REPL when neither source is set.
+    """Test one complete source and print its acceptance marker.
 
     A Path of '-' selects stdin. An empty input_text is a supplied empty input.
 
     Raises:
-        NotImplementedError: Until the test command is implemented.
+        GrammarError: If the grammar or selected start is invalid.
+        OperationalError: If a file or stdin cannot be read.
+        NotImplementedError: If interactive testing is requested.
     """
-    raise NotImplementedError("Input testing is not implemented; see docs/implementation/cli.md.")
+    if input_path is None and input_text is None:
+        raise NotImplementedError(
+            "Interactive testing is not implemented; see docs/implementation/cli.md."
+        )
+    try:
+        result = _parse_batch(grammar_path, input_path, input_text, start_symbol)
+    except (LexicalError, InputSyntaxError) as error:
+        print("INVALID")
+        print(format_diagnostic(error.diagnostic), file=sys.stderr)
+        return ExitStatus.INPUT_REJECTED
+    if result is None:
+        return ExitStatus.INVALID_GRAMMAR_OR_USAGE
+    print("VALID")
+    return ExitStatus.SUCCESS
 
 
 def run_generate(
@@ -167,9 +236,18 @@ def run_tree(
     """Parse exactly one file, string, or stdin buffer and print its tree.
 
     Raises:
-        NotImplementedError: Until the tree command is implemented.
+        GrammarError: If the grammar or selected start is invalid.
+        OperationalError: If a file or stdin cannot be read.
     """
-    raise NotImplementedError("Tree display is not implemented; see docs/implementation/cli.md.")
+    try:
+        result = _parse_batch(grammar_path, input_path, input_text, start_symbol)
+    except (LexicalError, InputSyntaxError) as error:
+        print(format_diagnostic(error.diagnostic), file=sys.stderr)
+        return ExitStatus.INPUT_REJECTED
+    if result is None:
+        return ExitStatus.INVALID_GRAMMAR_OR_USAGE
+    print(format_tree(result.tree))
+    return ExitStatus.SUCCESS
 
 
 def main(arguments: Sequence[str] | None = None) -> int:
