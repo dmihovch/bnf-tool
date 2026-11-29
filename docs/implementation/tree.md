@@ -1,11 +1,11 @@
 # Concrete parse trees
 
-## Owned concern
+## Implemented scope
 
-Implement the pure renderer in `src/bnf_workbench/tree.py`. The public records
-already exist. `parser.py` owns conversion from backend trees to these records.
-This module must not import Lark, build an AST, collapse recursive productions,
-or perform semantic transformations.
+T1 implements `format_tree` in `src/bnf_workbench/tree.py` and owns
+`tests/test_tree.py` and this guide. The task uses base revision `d90d88e` on
+`codex/t1-tree-rendering`. C0 supplies the tree and token records defined in
+[the shared contracts](../contracts.md#parser-and-concrete-trees).
 
 ## Input contract
 
@@ -25,9 +25,9 @@ syntactic wrapper. Records contain no backend names or Lark objects.
 
 ## Output contract
 
-`format_tree(tree) -> str` returns a plain-text string without a trailing newline,
-color, terminal control sequences, or stream writes. Use original names enclosed
-in angle brackets and branch glyphs `├──`, `└──`, and `│`.
+`format_tree(tree: ParseTree) -> str` returns plain text without a trailing
+newline, color, terminal control sequences, or stream writes. It encloses the
+original names in angle brackets and uses `├──`, `└──`, and `│` for branches.
 
 ```text
 <expression>
@@ -41,35 +41,42 @@ in angle brackets and branch glyphs `├──`, `└──`, and `│`.
 A RuleNode contributes a `<name>` line and its children. A literal TokenNode
 contributes one escaped double-quoted lexeme line. A lexical TokenNode contributes
 a `<rule_name>` line with one escaped double-quoted lexeme child. An EpsilonNode
-contributes `ε`. Quoted literal `"ε"` and lexical text `"E"` remain quoted text;
-they must not be rendered as epsilon expansions.
+contributes `ε`. Literal `"ε"` and lexical text `"E"` retain their quotes.
 
-Use a standard string-escaping facility such as `json.dumps(...,
-ensure_ascii=False)` for token values. Escape tabs, newlines, quotes, backslashes,
-and control characters so every displayed value occupies one logical output line.
-Do not reinterpret lexeme contents or display regex source instead of a match.
+The formatter uses JSON string escapes for tabs, line endings, quotes,
+backslashes, and nonprintable characters. Each quoted lexeme occupies one
+output line, with printable Unicode retained.
 
 ## Traversal
 
-Use an explicit traversal stack or another approach that handles deeply nested
-valid inputs without introducing a Python recursion-depth failure. Each stack
-entry can hold the node, prefix, and whether it is the final sibling. Virtual
-display children for lexical tokens do not require new parse-tree records.
-Preserve child order while producing the correct continuation bars for ancestors.
+An explicit stack traverses nodes in production order. Stack entries carry the
+node, its ancestor prefix, and its position among siblings. The formatter adds
+each lexical token's lexeme as an output line and joins the completed lines once.
+It uses names, children, token categories, and lexemes from the input records.
+Source spans and source files are outside the rendering path. The renderer
+expects valid tree records.
 
-Build output lines and join once. Source span text is not needed for formatting;
-do not read files from span source names or reconstruct missing punctuation.
-Malformed records are programming mistakes. Do not hide them under a syntax
-error or invent replacement branches.
+## Verification
 
-## Required tests
+`tests/test_tree.py` covers literal and lexical roots, original names, nested
+production order, branch continuation, epsilon, quoted epsilon markers,
+printable Unicode, and escaped control characters. Exact output checks include
+the final line. A deep-tree test exceeds Python's recursion limit. A purity test
+checks record and source preservation, empty streams, and formatting with file
+opens disabled. The fixtures use existing contract records.
 
-Create `tests/test_tree.py` using hand-built contract records. Tests must not
-depend on Lark or the grammar frontend. Assert exact output for one literal root,
-one lexical root, nested productions, multiple and final siblings, epsilon,
-literal epsilon characters, escaped token values, and non-ASCII lexemes.
+Checks ran in the project `.venv` on Python 3.12.3.
 
-Test a deeply nested tree without recursive renderer failure. Verify source
-buffers and records are unchanged and no trailing newline or stream output is
-produced. Parser integration tests separately verify that real parses produce
-these nodes with correct spans and punctuation.
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 254 passed, including 9 T1 cases |
+| `python -m mypy` | Strict check passed, 20 source files |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | Passed, 38 files |
+
+## Integration handoff
+
+T1 is ready for integration. There are no unresolved contract questions or
+verification failures. P1 owns conversion and verification of real parser
+results. C2 and R1 consume `format_tree` for batch and interactive output.
+Q1 owns verification across the supported Python versions.
