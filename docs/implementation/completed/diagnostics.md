@@ -68,6 +68,6 @@ absolute `src` path.
 | `python -m ruff check .` | Passed |
 | `python -m ruff format --check .` | Passed, 36 files |
 
-D1 is ready for integration. CLI stream and exit-status behavior remains
+D1 integrated at `75510c6`. CLI stream and exit-status behavior remains
 assigned to C1 and later CLI tasks. Interactive presentation remains assigned
 to R1 and I1. Python 3.11 execution remains part of Q1.
