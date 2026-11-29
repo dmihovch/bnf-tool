@@ -1,8 +1,9 @@
 # Implementation guides
 
 Each guide states the owned concern, imported contracts, public interfaces,
-algorithm, failure behavior, and acceptance tests. Domain bodies remain stubs.
-Implement the assigned concern and preserve its boundaries.
+algorithm, failure behavior, and acceptance tests. Source coordinates are
+implemented; other domain bodies remain stubs. Implement the assigned concern
+and preserve its boundaries.
 
 The [top-level implementation plan](../../IMPLEMENTATION_PLAN.md) defines task
 dependencies, parallel assignments, file ownership, agent communication and

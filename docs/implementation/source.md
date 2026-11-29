@@ -7,8 +7,10 @@ maps character offsets to logical lines and columns. It performs no filesystem
 I/O, grammar interpretation, tokenization, or diagnostic rendering. Standard
 library dependencies are sufficient.
 
-The existing frozen records are the shared API. Their numeric bounds checks are
-implemented. `SourceText.position_at` and `SourceText.line_text` remain stubs.
+The frozen records are the shared API. Their numeric bounds checks,
+`SourceText.position_at`, and `SourceText.line_text` are implemented. A private
+immutable line-start index is built during construction. Position lookup uses
+binary search; line retrieval slices the original buffer without its ending.
 
 ## Imported and exported contracts
 

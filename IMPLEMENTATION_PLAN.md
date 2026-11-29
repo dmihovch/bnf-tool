@@ -19,6 +19,26 @@ This plan defines scheduling and coordination; module guides define algorithms
 and acceptance tests. Escalate contradictory instructions through the protocol
 below instead of silently choosing different contracts in different modules.
 
+## Execution status
+
+The S1 assignment uses base revision `62a2f85` on
+`codex/s1-source-coordinates`, with one implementation and integration owner.
+
+| Task | State | Evidence |
+| --- | --- | --- |
+| C0 | Integrated | Clean baseline; 43 tests, strict mypy, Ruff lint and formatting passed in `.venv` |
+| S1 | Integrated | Source/record boundary passed on this branch; 68 tests, strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3 |
+
+S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
+`docs/implementation/source.md`. Documentation status updates belong to the
+integration owner. Public records and coordinate semantics follow
+`docs/contracts.md`; no contract changes or unresolved questions are required.
+Other domain implementations, dependencies, CLI handlers, and packaging remain
+deferred. S1 acceptance requires the four repository checks and the source/record
+boundary cases in its guide. F1, D1, and L1 consume the source-coordinate API.
+S1 has no remaining implementation work. Other tasks remain planned, subject to
+their prerequisites below; Python 3.11 execution remains part of Q1.
+
 ## Task order and dependencies
 
 "Can begin" identifies when implementation or isolated unit tests can start.
@@ -262,6 +282,5 @@ agent coordination. CLI interruption/broken-pipe behavior must be resolved by
 the CLI owner within the documented exit-status contract before final acceptance.
 
 The scheduling assumption is one coordinator with up to three workers and one
-writer per file. This planning change adds documentation and distribution
-manifest entries only. Domain implementation remains pending. No coding-standard
-conflict is introduced by this plan.
+writer per file. Current task states are recorded in the execution status above.
+No coding-standard conflict is introduced by this plan.
