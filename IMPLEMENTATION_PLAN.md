@@ -30,6 +30,7 @@ The S1 assignment uses base revision `62a2f85` on
 | S1 | Integrated | Source/record boundary passed on this branch; 68 tests, strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3 |
 | F1 | Integrated | [PR #3](https://github.com/dmihovch/bnf-tool/pull/3) merged at `e03e34f`. The merged baseline passed 154 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
 | V1 | Ready for integration | 226 tests passed on Python 3.12.3 and 3.11.14. Strict mypy, Ruff lint and formatting passed in `.venv`. All three repository example grammars validated. |
+| T1 | Ready for integration | 254 tests passed, including 9 tree cases. Strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong
