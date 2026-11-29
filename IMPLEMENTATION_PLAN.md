@@ -30,8 +30,8 @@ The S1 assignment uses base revision `62a2f85` on
 | S1 | Integrated | Source/record boundary passed on this branch; 68 tests, strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3 |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
-`docs/implementation/source.md`. Documentation status updates belong to the
-integration owner. Public records and coordinate semantics follow
+`docs/implementation/completed/source.md`. Documentation status updates belong
+to the integration owner. Public records and coordinate semantics follow
 `docs/contracts.md`; no contract changes or unresolved questions are required.
 Other domain implementations, dependencies, CLI handlers, and packaging remain
 deferred. S1 acceptance requires the four repository checks and the source/record
@@ -49,7 +49,7 @@ before the functions producing those records are implemented.
 | Task | Concern and guide | Can begin | Completion requires | Required result |
 | --- | --- | --- | --- | --- |
 | C0 | Baseline and contract coordination | Immediately | Existing foundation checks | Assign owners, record boundaries, confirm baseline and existing design decisions |
-| S1 | [Source coordinates](docs/implementation/source.md) | After C0 | No other implementation task | Correct original-text coordinates, line retrieval, EOF and CRLF behavior |
+| S1 | [Source coordinates](docs/implementation/completed/source.md) | After C0 | No other implementation task | Correct original-text coordinates, line retrieval, EOF and CRLF behavior |
 | F1 | [BNF frontend](docs/implementation/grammar_parser.md) | After C0, against existing grammar records | S1 | Strict BNF parsing, directives, decoding, spans, UTF-8 grammar loading |
 | V1 | [Grammar validation](docs/implementation/grammar.md) | After C0, using directly constructed records | No other implementation task | Resolved references, regex progress checks, selected starts, fixed-point analysis and warnings |
 | D1 | [Diagnostic rendering](docs/implementation/diagnostics.md) | After S1 | S1 | Plain-text diagnostics with aligned source context and no terminal side effects |
@@ -266,6 +266,27 @@ for remaining stubs until those scopes are implemented. R1 is an explicitly
 partial REPL task; do not claim full interactive support before I1 implements
 `:generate`. Remove the CLI scaffold notice and NotImplementedError catch only
 after every domain handler and branch is implemented.
+
+## Task completion, documentation, and archival
+
+A task is complete when the coordinator accepts its integration checkpoint and
+records the state as integrated. A ready handoff does not mark a task complete.
+
+Before a ready handoff, the task owner updates its guide to describe the
+behavior, interfaces, failure cases, and tests present in the implementation.
+The guide records the exact checks and their results. The guide identifies
+deferred behavior and unresolved failures. Requested behavior and acceptance
+criteria do not count as evidence that behavior exists.
+
+After integration, move the task-specific plan, assignment packet, or pre-build
+guide into a `completed/` subdirectory beneath its current planning directory.
+Implementation guides move to `docs/implementation/completed/`. Update task
+links, guide indexes, and source references in the same change. Keep a
+multi-task plan in its active location while unfinished tasks remain. Update
+completed task states and evidence in that plan, and archive the task-specific
+guide or packet. Move the whole plan into a sibling `completed/` directory only
+after every task in it is complete. Completed documents record as-built behavior
+and evidence.
 
 ## Final acceptance and remaining decisions
 
