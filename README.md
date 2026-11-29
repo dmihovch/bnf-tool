@@ -4,6 +4,8 @@ BNF Workbench is an offline Python 3.11+ command-line tool for traditional BNF
 grammars. It provides deterministic lexing, Earley parsing, concrete parse trees,
 and bounded generation verified by the production parser.
 
+[Usage guide](USAGE.md)
+
 ## Installation
 
 ```bash
