@@ -5,7 +5,7 @@
 F1 implements `parse_grammar(SourceText) -> Grammar` and
 `load_grammar(Path) -> Grammar` in `src/bnf_workbench/grammar_parser.py`.
 The frontend uses the Python standard library and produces the existing
-[grammar records](../contracts.md#grammar-model).
+[grammar records](../../contracts.md#grammar-model).
 
 `parse_grammar` uses the supplied source buffer. `load_grammar` reads UTF-8 with
 `newline=""`, closes the file, and passes the decoded text to `parse_grammar`
@@ -88,9 +88,8 @@ was appended in a new rule.
 
 ## Integration status
 
-F1 is ready for integration. The existing grammar records and public
-signatures are unchanged. V1 owns name resolution, duplicate checks, regex
+F1 integrated through [pull request #3](https://github.com/dmihovch/bnf-tool/pull/3)
+at merge revision `e03e34f`. V1 owns name resolution, duplicate checks, regex
 compilation and progress checks, start selection, and productivity. D1 owns
 diagnostic rendering. The frontend, validation, and diagnostics checkpoint
-requires V1, D1, and a working C1 `bnf check` handler. No frontend check failed
-at handoff.
+requires V1, D1, and a working C1 `bnf check` handler.

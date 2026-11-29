@@ -1,31 +1,21 @@
 # Diagnostics
 
-## Owned concern
+## Implemented scope
 
-Implement `src/bnf_workbench/diagnostics.py`. The diagnostic records, categories,
-severities, and expected exception classes already exist. Implement
-`format_diagnostic` as a pure plain-text formatter. Grammar interpretation,
-expected-token inference, stream routing, and exit statuses belong to callers.
+D1 implements `format_diagnostic(diagnostic: Diagnostic) -> str` in
+`src/bnf_workbench/diagnostics.py`. The formatter consumes existing diagnostic
+records and source spans. The public records and exception classes retain their
+existing interfaces.
 
-## Boundary contracts
+The formatter returns plain text without a final newline. It reads source
+context from the span's in-memory buffer. Callers own stream writes, exit
+statuses, and expected-token inference.
 
-`Diagnostic` contains a stable dotted `code`, `DiagnosticCategory`, message,
-severity, optional source span, ordered expected-token labels, and optional raw
-found text. Its messages contain original BNF names, never Lark identifiers.
-Examples of categories are grammar, lexical, syntax, operational, and generation.
+## Display
 
-`SourceSpan` provides original source text, its display name, and one-based
-coordinates. Offsets are half-open and count Unicode code points. `line_text`
-returns a line without its ending. Zero-width spans identify EOF or epsilon.
-
-`WorkbenchError` and its subclasses retain exactly one diagnostic. Domain modules
-raise these errors without printing. The CLI translates grammar errors to status
-2, lexical/syntax errors to 1, and generation/operational errors to 3. A warning
-does not raise an exception and does not change success status.
-
-## Formatting behavior
-
-With a span, use this layout:
+Each heading includes the diagnostic category, severity, and message. A
+diagnostic with a span includes the source display name, one-based line and
+logical column, the first affected source line, and a caret underline.
 
 ```text
 program.c:3:9: syntax error: unexpected token
@@ -36,51 +26,48 @@ Expected: <integer>, <identifier>
 Found: ";"
 ```
 
-Use the category and severity to distinguish `grammar error`, `lexical error`,
-`syntax error`, `generation error`, `operational error`, and warnings. A message
-without a span still includes category, severity, and explanation. Do not invent
-a line number for a missing file.
+The underline covers the half-open span on its first line. An empty span or a
+span starting inside a line ending receives one caret. EOF appears after the
+line contents, at column one of the final empty line if the source ends with a
+line ending.
 
-Render the start line and underline at least one position. For a span crossing
-multiple lines, underline only the remainder of its first line. An EOF span uses
-one caret immediately after the line contents. A final empty line can therefore
-display an empty source line and a column-one caret.
+Source tabs expand at four-column stops. Caret alignment counts the displayed
+spaces and escape sequences. Printable Unicode characters count as one display
+column. Grapheme and wide-character display widths are outside D1.
 
-Expected labels arrive preformatted as `<name>` or quoted literal labels. Preserve
-their order, removing duplicates if a producer has not already done so. Quote
-found raw text using escaped double quotes, with `\n`, `\r`, and `\t` rendered
-as visible escapes. `found=None` in a syntax diagnostic means end of input; the
-formatter must not confuse it with the raw empty string. Operational and grammar
-diagnostics with no found value omit the Found line.
+Nonprintable characters in filenames, messages, expected labels, found text,
+and source lines appear as visible escapes. The source line expands tabs in
+place. Expected labels keep their first occurrence order and supplied spelling,
+apart from control-character escaping. An empty expected tuple omits the
+`Expected:` line. The `Found:` line quotes supplied raw text with double quotes
+and escapes embedded quotes and backslashes. Syntax diagnostics with
+`found=None` display `Found: end of input`. Other categories omit the
+`Found:` line when `found=None`.
 
-Logical columns count tabs as one. For display, expand tabs to a fixed documented
-tab stop, such as 4, and calculate caret indentation from the expanded prefix of
-the actual source line. Escape other terminal control characters in source and
-message display so user text cannot inject terminal commands. Keep caret display
-consistent with any escaping. Full grapheme-width typography is outside scope.
+## Verification
 
-Return the complete string without a trailing newline. Do not add color,
-terminal detection, stream writes, logging, or traceback text.
+`tests/test_diagnostics.py` adds 19 cases covering all categories and warning
+display, locations and no-span headings, half-open and multiline highlights,
+CRLF positions, EOF, tab and escape alignment, expected-label order, and found
+text. Exact output assertions cover the final newline contract. The purity test
+checks record and source preservation, empty output streams, and formatting
+with file and terminal inspection calls disabled. Existing tests verify that
+expected exceptions retain their diagnostic record.
 
-## Diagnostic codes
+A smoke check passed a frontend empty-alternative error to the formatter. It
+rendered the grammar filename and the EOF caret at line 2, column 1.
 
-Producers own the code namespace for their concern. Use descriptive stable
-values, including `grammar.undefined_symbol`, `grammar.duplicate_rule`,
-`grammar.invalid_regex`, `grammar.nonproductive_start`, `lexical.unrecognized`,
-`lexical.zero_length_match`, `syntax.unexpected_token`, `syntax.unexpected_eof`,
-`generation.limit_exhausted`, and `operational.read_failed`.
+The D1 worktree is based on `e03e34f`. Checks used the project virtual
+environment on Python 3.12.3 with `PYTHONPATH` set to the D1 worktree's
+absolute `src` path.
 
-Tests should assert codes and structured fields when validating producers.
-Reserve full-string assertions for formatter behavior and CLI output contracts.
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 173 passed |
+| `python -m mypy` | Passed, 18 source files |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | Passed, 36 files |
 
-## Required tests
-
-Create `tests/test_diagnostics.py`. Cover each category, warnings, filename labels,
-no-span failures, single and multiline highlights, EOF on an ordinary and empty
-final line, tabs before a caret, raw control characters, escaped found values,
-expected-label order, empty expected tuples, and no trailing newline.
-
-Verify formatting does not mutate the diagnostic, print to either stream, inspect
-the filesystem, or require terminal initialization. Existing exception retention
-tests must remain valid. Unexpected formatter programming failures must not be
-silently converted into unrelated grammar errors.
+D1 is ready for integration. CLI stream and exit-status behavior remains
+assigned to C1 and later CLI tasks. Interactive presentation remains assigned
+to R1 and I1. Python 3.11 execution remains part of Q1.

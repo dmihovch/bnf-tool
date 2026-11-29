@@ -28,7 +28,8 @@ The S1 assignment uses base revision `62a2f85` on
 | --- | --- | --- |
 | C0 | Integrated | Clean baseline; 43 tests, strict mypy, Ruff lint and formatting passed in `.venv` |
 | S1 | Integrated | Source/record boundary passed on this branch; 68 tests, strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3 |
-| F1 | Ready for integration | 154 tests, strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3. All three repository example grammars parsed through `load_grammar`. |
+| F1 | Integrated | [PR #3](https://github.com/dmihovch/bnf-tool/pull/3) merged at `e03e34f`. The merged baseline passed 154 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
+| V1 | Ready for integration | 226 tests passed on Python 3.12.3 and 3.11.14. Strict mypy, Ruff lint and formatting passed in `.venv`. All three repository example grammars validated. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong
@@ -37,16 +38,23 @@ to the integration owner. Public records and coordinate semantics follow
 Other domain implementations, dependencies, CLI handlers, and packaging remain
 deferred. S1 acceptance requires the four repository checks and the source/record
 boundary cases in its guide. F1, D1, and L1 consume the source-coordinate API.
-S1 has no remaining implementation work. Tasks after F1 remain planned, subject
-to their prerequisites below. Python 3.11 execution remains part of Q1.
+S1 has no remaining implementation work. Supported-interpreter and distribution
+verification for release remains part of Q1.
 
-The F1 assignment uses base revision `1ac7dcc` on `codex/f1-bnf-frontend`.
-F1 owns `src/bnf_workbench/grammar_parser.py`, `tests/test_grammar_parser.py`,
-and [the BNF frontend guide](docs/implementation/grammar_parser.md). The
-coordinator owns the status updates. S1 is integrated, and F1 uses the existing
-source, grammar, and diagnostic records. The guide records behavior, diagnostics,
-and acceptance results. Semantic validation, diagnostic rendering, CLI dispatch,
-other domain modules, and packaging remain assigned to their existing tasks.
+F1 used base revision `1ac7dcc` on `codex/f1-bnf-frontend`. The completed
+[BNF frontend guide](docs/implementation/completed/grammar_parser.md)
+records the behavior, diagnostics, and acceptance results for
+`src/bnf_workbench/grammar_parser.py` and `tests/test_grammar_parser.py`.
+
+V1 uses base revision `e03e34f` on `codex/v1-grammar-validation` and owns
+`src/bnf_workbench/grammar.py`, `tests/test_grammar.py`, and
+[the validation guide](docs/implementation/grammar.md). C0 provides the shared
+contracts. S1 provides source positions and F1 provides grammar records in the
+example-file tests. V1 uses the existing diagnostic records. The coordinator
+owns shared status and guide references. The V1 guide records error cases and
+acceptance commands. Lexer compilation and matching, diagnostic rendering,
+CLI dispatch, other domain modules, and packaging remain assigned to their
+existing tasks. V1 has no unresolved contract questions.
 
 ## Task order and dependencies
 
@@ -59,7 +67,7 @@ before the functions producing those records are implemented.
 | --- | --- | --- | --- | --- |
 | C0 | Baseline and contract coordination | Immediately | Existing foundation checks | Assign owners, record boundaries, confirm baseline and existing design decisions |
 | S1 | [Source coordinates](docs/implementation/completed/source.md) | After C0 | No other implementation task | Correct original-text coordinates, line retrieval, EOF and CRLF behavior |
-| F1 | [BNF frontend](docs/implementation/grammar_parser.md) | After C0, against existing grammar records | S1 | Strict BNF parsing, directives, decoding, spans, UTF-8 grammar loading |
+| F1 | [BNF frontend](docs/implementation/completed/grammar_parser.md) | After C0, against existing grammar records | S1 | Strict BNF parsing, directives, decoding, spans, UTF-8 grammar loading |
 | V1 | [Grammar validation](docs/implementation/grammar.md) | After C0, using directly constructed records | No other implementation task | Resolved references, regex progress checks, selected starts, fixed-point analysis and warnings |
 | D1 | [Diagnostic rendering](docs/implementation/diagnostics.md) | After S1 | S1 | Plain-text diagnostics with aligned source context and no terminal side effects |
 | T1 | [Tree rendering](docs/implementation/tree.md) | After C0, using existing node and token records | No other implementation task | Concrete-tree display preserving lexical names, literals, nesting and epsilon |
