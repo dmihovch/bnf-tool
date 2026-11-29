@@ -6,8 +6,8 @@ The installed executable is `bnf`. Runtime operations are designed to work offli
 
 ## Current status
 
-Packaging, argument parsing, `bnf --help`, subcommand help, and `bnf --version`
-work. Shared contracts are defined with typed records. Source indexing retains
+Packaging, argument parsing, `bnf check`, help, and `bnf --version` work.
+Shared contracts are defined with typed records. Source indexing retains
 original text, retrieves logical lines, and supports Unicode code points, tabs,
 LF, CR, CRLF, and EOF positions. The BNF frontend loads UTF-8 grammar files and
 parses traditional productions, regex definitions, and directives into grammar
@@ -17,8 +17,19 @@ independent lexer tokenizes input with original source spans. The diagnostic and
 concrete-tree renderers return plain text. Earley parsing, generation, and
 interactive operation remain pending.
 
-Invoking a domain command currently writes an implementation notice to stderr
-and exits with status 3. No grammar or source input is reported as valid.
+`bnf test`, `bnf tree`, and `bnf generate` currently report an implementation
+notice and exit with status 3.
+
+## Check a grammar
+
+```bash
+bnf check examples/simple_c.bnf
+```
+
+`check` prints the selected start and counts of syntactic rules, lexical rules,
+and productions. Use `--start expression` or `--start '<expression>'` to select
+a different rule. Warnings and errors appear on stderr. The exit status is 0
+for a valid grammar, 2 for an invalid grammar or usage, and 3 for a read failure.
 
 ## Lexer matching rules
 
@@ -92,7 +103,6 @@ requirements. Completed guides record the behavior and checks delivered.
 ## Planned commands
 
 ```bash
-bnf check examples/simple_c.bnf
 bnf test examples/simple_c.bnf examples/program.c
 bnf test examples/arithmetic.bnf --string '10 + (20 - 5)'
 bnf test examples/simple_c.bnf - < examples/program.c

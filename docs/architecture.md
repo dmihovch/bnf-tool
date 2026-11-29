@@ -11,13 +11,15 @@ source spans. Grammar validation checks names, references, regex progress and
 start productivity. It computes per-rule nullability and minimum derivation
 depth and warns about unreachable rules. The independent lexer classifies
 complete source buffers and retains exact token spans. Diagnostic and tree
-renderers format their records as plain text. The domain command handlers
-remain stubs. `main` reports the scaffold condition with exit status 3.
+renderers format their records as plain text. `bnf check` loads and validates
+grammar files, prints a summary, and routes diagnostics to stderr.
+`bnf test`, `bnf tree`, and `bnf generate` report the scaffold condition with
+exit status 3.
 
 Tests cover source indexing, BNF grammar parsing, semantic validation,
-tokenization, diagnostic and tree rendering, the foundation, and a dependency
-compatibility seam. Earley parsing, generation, and interactive testing remain
-pending.
+tokenization, diagnostic and tree rendering, grammar checks through both CLI
+entry points, and a dependency compatibility seam. Earley parsing, generation,
+and interactive testing remain pending.
 
 ## Ownership
 

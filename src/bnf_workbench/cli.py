@@ -1,7 +1,7 @@
 """Argument parsing, command dispatch, and Unix exit status ownership.
 
-Help and version commands work in this scaffold. Domain command handlers are
-explicit stubs. See ``docs/implementation/cli.md`` for their implementation.
+The check command validates grammar files. See ``docs/implementation/cli.md``
+for command behavior and implementation status.
 """
 
 from __future__ import annotations
@@ -19,6 +19,8 @@ from bnf_workbench.diagnostics import (
     format_diagnostic,
 )
 from bnf_workbench.generator import DEFAULT_COUNT, DEFAULT_MAX_DEPTH, GenerationOptions
+from bnf_workbench.grammar import SyntacticRule, validate_grammar
+from bnf_workbench.grammar_parser import load_grammar
 
 
 class ExitStatus(IntEnum):
@@ -59,7 +61,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     argument_parser = argparse.ArgumentParser(
         prog="bnf",
         description="Write, validate, test, and generate traditional BNF inputs.",
-        epilog="Development scaffold: grammar operations are not implemented yet.",
+        epilog="Development scaffold: test, generate, and tree are pending.",
     )
     argument_parser.add_argument("--version", action="version", version=f"bnf {__version__}")
     argument_parser.set_defaults(
@@ -100,11 +102,28 @@ def run_check(grammar_path: Path, *, start_symbol: str | None = None) -> ExitSta
     """Load and validate one grammar, then print its summary and warnings.
 
     Raises:
-        NotImplementedError: Until the check command is implemented.
+        GrammarError: If the grammar or selected start is invalid.
+        OperationalError: If the grammar file cannot be read as UTF-8.
     """
-    raise NotImplementedError(
-        "Grammar checking is not implemented; see docs/implementation/cli.md."
+    validated = validate_grammar(load_grammar(grammar_path), start_symbol=start_symbol)
+    rules = validated.grammar.rules
+    syntactic_count = 0
+    production_count = 0
+    for rule in rules:
+        if isinstance(rule, SyntacticRule):
+            syntactic_count += 1
+            production_count += len(rule.alternatives)
+
+    print(
+        "Grammar valid.\n\n"
+        f"Start symbol: <{validated.start_symbol}>\n"
+        f"Syntactic rules: {syntactic_count}\n"
+        f"Lexical rules: {len(rules) - syntactic_count}\n"
+        f"Productions: {production_count}"
     )
+    for warning in validated.warnings:
+        print(format_diagnostic(warning), file=sys.stderr)
+    return ExitStatus.SUCCESS
 
 
 def run_test(
