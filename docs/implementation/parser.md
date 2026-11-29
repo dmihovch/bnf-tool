@@ -1,125 +1,81 @@
 # Earley parser integration
 
-## Owned concern
+## Public behavior
 
-Implement `src/bnf_workbench/parser.py`. Public functions are
-`translate_grammar(ValidatedGrammar) -> TranslatedGrammar`,
-`compile_parser(ValidatedGrammar) -> CompiledParser`, and
-`CompiledParser.parse(SourceText) -> ParseResult`. Own all Lark identifiers,
-adapter classes, backend exceptions, and conversion into concrete-tree records.
-Do not implement BNF scanning, parser-dependent lexing, or a parsing algorithm.
+`translate_grammar(ValidatedGrammar)` returns backend grammar text, the generated
+start name, and read-only forward and inverse maps. Syntactic productions use
+`rule_N` in syntactic declaration order. Lexical definitions use `TOKEN_N` in
+lexical declaration order. Distinct decoded literals use `LITERAL_N` in order of
+first appearance. The translation declares terminal names without inserting
+literal text or regexes into the backend grammar. Empty alternatives produce
+empty right-hand sides. Equivalent translated alternatives share one backend
+expansion. The original validated grammar retains every alternative.
 
-## Imported contracts
+`compile_parser(ValidatedGrammar)` compiles the production lexer and one reusable
+Earley parser with a per-parser custom lexer bound to its name maps. The optional
+lexical start uses a private single-terminal production. Lark 1.3.1 receives
+`parser="earley"`, `ambiguity="resolve"`, `keep_all_tokens=True`, and
+`propagate_positions=True`. The custom lexer uses interface version 2 and accepts
+an immutable pre-tokenized stream.
 
-`ValidatedGrammar` contains the original ordered grammar, normalized selected
-start, fixed-point rule analysis, and warnings. Syntactic alternatives contain
-original-name references and decoded literals; an empty alternative is epsilon.
-Lexical definitions are token categories, not syntactic rules.
+`CompiledParser.parse(SourceText)` tokenizes the entire original buffer before
+calling Earley. The adapter copies token categories, lexemes, and full positions
+from the production lexer. A later lexical error takes precedence over an earlier
+syntax mismatch. Earley requires consumption of the full stream and selects one
+derivation for ambiguous input.
 
-`compile_lexer` returns a reusable `LexerSpecification`. `tokenize` returns the
-complete tuple of original `Token` records or raises `LexicalError`. Tokens have
-`LiteralCategory(value)` or `LexicalCategory(rule_name)`, raw lexemes, and
-half-open original-input spans. This classification has already been decided
-independently of Earley expectations.
+A successful `ParseResult` retains the original source object, normalized start
+name, and complete token tuple. Syntactic starts return a `RuleNode` with original
+BNF rule names and nesting. Token leaves reuse the original `Token` records,
+including punctuation. A lexical start returns its single `TokenNode` as the
+root. Concrete tree conversion uses an explicit stack for recursive grammars.
 
-Concrete output uses `RuleNode`, `TokenNode`, and `EpsilonNode` from `tree.py`.
-No Lark object or generated identifier belongs in `ParseResult` or a diagnostic.
-`ParseResult(source, start_symbol, tokens, tree)` represents complete acceptance.
+An empty expansion contains one `EpsilonNode` anchored at the next token's start
+or at original EOF. The enclosing empty rule has the same zero-width span. A
+nonempty rule covers its first through last child. A final epsilon child at
+original EOF extends its parent's span through that EOF position, including any
+ignored text between the last consumed token and the anchor.
 
-## Translation
+## Diagnostics
 
-1. Assign deterministic syntactic names `rule_0`, `rule_1`, and so on in
-   syntactic declaration order. Assign lexical token names `TOKEN_0`, etc., in
-   lexical declaration order. Assign `LITERAL_0`, etc., by distinct literal
-   first appearance. These namespaces are disjoint and do not encode user text.
-2. Create forward and inverse maps in `ParserNames`. Wrap completed dictionaries
-   as read-only mappings; do not expose mutable maps behind the frozen record.
-3. Translate references according to their resolved kind. Emit generated rule
-   names for syntactic references and generated terminal names for lexical ones.
-4. Translate quoted literal values to their generated named terminal identifiers.
-   Declare terminals through `%declare`; do not embed user regexes or unescaped
-   quoted text into backend grammar definitions.
-5. Emit empty right-hand-side alternatives for epsilon. Preserve all user rule
-   nesting. If identical alternatives require deduplication for Lark, deduplicate
-   only equivalent backend expansions; retain the original grammar for summaries.
-6. For a syntactic start, set the generated corresponding rule as `start_name`.
-   For a lexical start, emit a private `start: TOKEN_N` wrapper and use `start`.
-   Never expose that wrapper in user trees or diagnostics.
+`syntax.unexpected_token` uses the offending token's original span and raw lexeme.
+`syntax.unexpected_eof` uses a zero-width span at original EOF and a `None` found
+value. The expected labels are deduplicated and display original lexical
+definitions in declaration order, then quoted literals in first-appearance
+order. A trailing token after a complete derivation can have no expected
+terminal. Both diagnostics use `InputSyntaxError`. Backend grammar compilation
+errors become `GrammarError` diagnostics at the selected start definition. Lark
+types and identifiers stay inside the parser adapter and translation boundary.
 
-The returned `TranslatedGrammar` contains backend text, complete maps, and its
-backend start name. It contains no parser instance and performs no source parsing.
+## Verification
 
-## Selected dependency interface
+The worktree started at `06c83186841d8f47622d25d507bb96e2b63838ee`. These checks
+used the worktree's editable installation in `.venv`, with Python 3.12.3.
 
-Lark 1.3.1 is pinned. The foundation's
-`tests/test_dependency_compatibility.py` verifies Earley with pre-tokenized tuples,
-left recursion, ambiguity resolution, nullable productions, metadata retention,
-and rejection of trailing tokens. Run that test before changing adapter code or
-upgrading Lark. The official [custom lexer example](https://lark-parser.readthedocs.io/en/stable/examples/advanced/custom_lexer.html)
-describes object-stream lexing; its example uses a different parser configuration.
-The local test establishes the Earley configuration required here.
+| Command | Result |
+| --- | --- |
+| `python -m pytest tests/test_dependency_compatibility.py` | 5 passed before adapter implementation |
+| `python -m pytest` | 331 passed, including 28 parser cases |
+| `python -m mypy` | Strict check passed for 22 source files |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | 40 files already formatted |
 
-The tested modern adapter subclasses `lark.lexer.Lexer`, sets
-`__future_interface__ = 2`, accepts `LexerConf` at construction, and implements
-`lex(lexer_state: LexerState, parser_state: object) -> Iterator[LarkToken]`.
-Lark passes custom input in `lexer_state.text`. Validate that boundary with
-runtime type checks because Lark's annotation models text-oriented lexer state.
-Do not weaken project-wide typing, use private parser feeding APIs, or call
-`parse_interactive`, which is not the selected Earley interface.
+`tests/test_parser.py` exercises read-only name maps, duplicate alternatives,
+LL(1), recursion in both directions, mutual recursion, a recursive cycle,
+ambiguity, nullable composition, lexical starts, and parser reuse across
+independent grammars. A left-recursive case verifies 1,100 original rule
+applications. The source and tree cases verify original names, token record
+identity, punctuation, Unicode, comments, CRLF, and epsilon spans. The error
+cases verify keyword precedence, full-input rejection, original EOF and token
+spans, expected labels, and lexical error precedence.
 
-Create a per-compilation adapter class or equivalent isolated configuration so
-the adapter receives this parser's name map without global mutable state. Pass
-an immutable pre-tokenized input object to `Lark.parse`. The adapter emits each
-supplied token exactly once, mapping its category to the generated identifier
-and copying all start/end positions into the Lark token. Ignore parser_state
-when selecting categories. Do not re-tokenize source in the adapter.
+`examples/program.c` accepts against `examples/simple_c.bnf`. Missing
+expressions, joined keywords, split integers, missing semicolons, and premature
+EOF reject with structured syntax diagnostics.
 
-Build Lark with `parser="earley"`, the custom lexer, the generated start,
-`ambiguity="resolve"`, `keep_all_tokens=True`, and `propagate_positions=True`.
-There is no dynamic or contextual lexer and no literal token filtering.
+## Deferred work
 
-## Parsing and tree conversion
-
-First call the independent lexer on the entire SourceText. Then pass the full
-token tuple through the adapter to Earley. Require backend full acceptance.
-Translate one resolved derivation into immutable concrete nodes. Preserve
-recursive productions and every token. Use the original token tuple and its
-positions to recover TokenNode records rather than reconstituting source text.
-
-For a syntactic epsilon expansion, add one EpsilonNode and a zero-width rule
-span. Anchor to the next consumed/lookahead token or original EOF, accounting
-for leading and trailing ignored input. Backend empty-node metadata may lack
-positions; assign these using an ordered token cursor during conversion.
-Nonempty rule spans cover their children. Remove only the synthetic lexical-start
-wrapper. A lexical start produces a TokenNode root for exactly one accepted token.
-
-## Failure conversion
-
-Backend unexpected-token failures become `InputSyntaxError` with the offending
-original token's span, raw lexeme, and expected labels translated through the
-inverse terminal map. Unexpected EOF uses a zero-width span at `len(source.text)`.
-Order expected labels by original definition/literal order, deduplicate them,
-and display original lexical names and quoted literal values.
-
-Do not expose backend generated text or traceback details as user diagnostics.
-Catch specific backend input exceptions. Unexpected programming errors remain
-visible to developers. A backend compilation failure for validated input is a
-`GrammarError` with an explanation and original grammar location where possible;
-add a regression test if translation produced unsupported backend grammar.
-
-## Required tests
-
-Create `tests/test_parser.py`. Cover LL(1), left and right recursion, ambiguity,
-mutual recursion, nullable rules, empty input, lexical starts, both start-name
-forms through validation, trailing token rejection, punctuation retention,
-epsilon children/spans, user names with uppercase/hyphen/underscore, and source
-metadata after comments and CRLF.
-
-Include `<start> ::= "if" <identifier>` with a general identifier regex to verify
-keyword ties; include a grammar expecting an identifier where the independent
-lexer selects an equal-length keyword and require syntax rejection. Check
-unrecognized later characters yield lexical errors before syntax parsing.
-Test map bijection and read-only behavior, EOF labels, and absence of `rule_N`,
-`TOKEN_N`, or `LITERAL_N` in rendered errors and trees. Accept the complete
-`examples/program.c` against `examples/simple_c.bnf` and reject the specification's
-missing-expression, joined-keyword, split-integer, and missing-semicolon inputs.
+C2 owns batch test and tree commands. G1 owns generation and parse verification.
+R1 owns REPL testing, start changes, and transactional reloads. I1 owns the
+remaining CLI and REPL integration. Q1 owns release and interpreter verification.
+P1 has no unresolved check failures.
