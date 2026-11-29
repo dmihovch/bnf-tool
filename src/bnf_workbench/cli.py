@@ -1,6 +1,6 @@
 """Argument parsing, command dispatch, and Unix exit status ownership.
 
-See ``docs/implementation/cli.md`` for command behavior and implementation status.
+See ``docs/implementation/completed/cli.md`` for command behavior and implementation status.
 """
 
 from __future__ import annotations

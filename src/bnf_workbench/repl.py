@@ -1,7 +1,7 @@
 """Interactive session state and transactional grammar-reload boundaries.
 
 Terminal editing belongs here; grammar interpretation remains in domain modules.
-See ``docs/implementation/repl.md`` for stale-revision and submission behavior.
+See ``docs/implementation/completed/repl.md`` for stale-revision and submission behavior.
 """
 
 from __future__ import annotations

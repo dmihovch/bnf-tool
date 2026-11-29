@@ -1,8 +1,4 @@
-"""Public package identity for the BNF Workbench development scaffold.
-
-Domain APIs live in their owning modules. Importing this package performs no
-filesystem access, terminal setup, grammar compilation, or network activity.
-"""
+"""Expose the version from the installed BNF Workbench distribution metadata."""
 
 from importlib.metadata import version
 

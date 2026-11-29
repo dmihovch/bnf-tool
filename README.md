@@ -107,13 +107,14 @@ python -m pip check
 python -m build --no-isolation
 ```
 
-The development checkers target Python 3.11-compatible syntax.
+The development checkers target Python 3.11-compatible syntax. Q1 passed
+the full suite on Python 3.11.14, 3.12.3, 3.13.18, 3.14.10, and 3.15.2.
 `requirements-dev.lock` records the resolved dependencies on Linux with
 Python 3.12.3.
 
 ## Implementation references
 
-- [Implementation plan](IMPLEMENTATION_PLAN.md)
+- [Implementation plan](completed/IMPLEMENTATION_PLAN.md)
 - [Architecture](docs/architecture.md)
 - [Data contracts](docs/contracts.md)
 - [Implementation guides](docs/implementation/README.md)
