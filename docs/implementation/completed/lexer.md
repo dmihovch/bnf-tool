@@ -16,7 +16,7 @@ start. S1 provides source positions with Unicode code-point offsets and one-base
 lines and columns. The lexer retains the exact original `SourceText` in each
 span and obtains coordinates from `SourceText.position_at`.
 
-The lexer uses the existing [token contracts](../contracts.md#tokens).
+The lexer uses the existing [token contracts](../../contracts.md#tokens).
 `LiteralCategory(value)` contains decoded terminal text.
 `LexicalCategory(rule_name)` contains the original bare rule name. Every
 `Token` has a nonempty lexeme equal to the corresponding original source slice.
@@ -87,8 +87,8 @@ Checks ran in the project `.venv` on Python 3.12.3.
 | `python -m ruff check .` | Passed |
 | `python -m ruff format --check .` | Passed, 39 files |
 
-## Integration handoff
+## Integration status
 
-L1 is ready for integration. All L1 checks passed. P1 owns feeding the completed
+L1 integrated at `b2dd777`. P1 owns feeding the completed
 tuple to Earley and verifying lexical failure precedence through the parser.
 CLI stream handling and supported-interpreter execution belong to later tasks.

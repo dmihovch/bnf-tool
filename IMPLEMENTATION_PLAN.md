@@ -32,7 +32,7 @@ The S1 assignment uses base revision `62a2f85` on
 | D1 | Integrated | [PR #5](https://github.com/dmihovch/bnf-tool/pull/5) merged at `75510c6`. The handoff recorded 173 passing tests, strict mypy, Ruff lint and formatting. |
 | V1 | Integrated | [PR #6](https://github.com/dmihovch/bnf-tool/pull/6) merged at `d90d88e`. The handoff recorded 226 passing tests on Python 3.12.3 and 3.11.14, strict mypy, Ruff lint and formatting, and validation of all three example grammars. |
 | T1 | Integrated | [PR #7](https://github.com/dmihovch/bnf-tool/pull/7) merged at `c098061`. The merged baseline passed 254 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
-| L1 | Ready for integration | 286 tests passed, including 32 lexer cases. Strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3. |
+| L1 | Integrated | [PR #8](https://github.com/dmihovch/bnf-tool/pull/8) merged at `b2dd777`. The merged baseline passed 286 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong
@@ -74,7 +74,7 @@ before the functions producing those records are implemented.
 | V1 | [Grammar validation](docs/implementation/completed/grammar.md) | After C0, using directly constructed records | No other implementation task | Resolved references, regex progress checks, selected starts, fixed-point analysis and warnings |
 | D1 | [Diagnostic rendering](docs/implementation/completed/diagnostics.md) | After S1 | S1 | Plain-text diagnostics with aligned source context and no terminal side effects |
 | T1 | [Tree rendering](docs/implementation/completed/tree.md) | After C0, using existing node and token records | No other implementation task | Concrete-tree display preserving lexical names, literals, nesting and epsilon |
-| L1 | [Independent lexer](docs/implementation/lexer.md) | After S1 and V1 | S1 and V1 | Deterministic complete tokenization, ignored input, whitespace policy and exact spans |
+| L1 | [Independent lexer](docs/implementation/completed/lexer.md) | After S1 and V1 | S1 and V1 | Deterministic complete tokenization, ignored input, whitespace policy and exact spans |
 | C1 | [CLI check handler](docs/implementation/cli.md) | After F1, V1 and D1 | F1, V1 and D1 | First usable domain command: grammar validation, summary, warnings and statuses |
 | P1 | [Earley integration](docs/implementation/parser.md) | Translation and adapter preparation after C0; full parsing after L1 | S1, F1, V1 and L1 | Full-input parsing, custom token adapter, original-name trees and structured syntax errors |
 | C2 | [Batch test and tree handlers](docs/implementation/cli.md) | After P1, D1 and T1 | C1, P1, D1 and T1 | File, string and stdin parsing, concrete trees, exact stdout/stderr and statuses |

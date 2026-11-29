@@ -11,7 +11,6 @@ integration checkpoints.
 
 | Guide | Implementation file | Dependencies (records or behavior) |
 | --- | --- | --- |
-| [Independent lexer](lexer.md) | `lexer.py` | Validated grammar |
 | [Earley parser](parser.md) | `parser.py` | Lexer and validated grammar |
 | [Random generation](generator.md) | `generator.py` | Parser and grammar analysis |
 | [Interactive testing](repl.md) | `repl.py` | Frontend, parser, generator, renderers |
@@ -27,10 +26,10 @@ integration checkpoints.
 | [Diagnostics](completed/diagnostics.md) | `diagnostics.py` | D1 integration at `75510c6` and behavioral tests |
 | [Grammar model and validation](completed/grammar.md) | `grammar.py` | V1 integration at `d90d88e` and behavioral tests |
 | [Concrete trees](completed/tree.md) | `tree.py` | T1 integration at `c098061` and behavioral tests |
+| [Independent lexer](completed/lexer.md) | `lexer.py` | L1 integration at `b2dd777` and behavioral tests |
 
-Lexer integration requires source indexing and validation. Parser integration
-enables generation and REPL work. The plan specifies CLI dependencies and
-assigns one writer to shared CLI files.
+Parser integration enables generation and REPL work. The plan specifies CLI
+dependencies and assigns one writer to shared CLI files.
 
 Shared invariants are defined in [contracts](../contracts.md). Active guides
 repeat the subset required by their concerns. The supplied full requirements
