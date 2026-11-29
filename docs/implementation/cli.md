@@ -133,9 +133,10 @@ Checks ran in the project `.venv` on Python 3.12.3.
 | `python -m ruff check .` | Passed |
 | `python -m ruff format --check .` | Passed, 39 files |
 
-C1 is ready for integration. All C1 checks passed. C2 owns the batch handlers,
-and I1 owns generation dispatch, interactive dispatch, and scaffold removal.
-The Unix interruption policy remains a final CLI requirement.
+C1 integrated through [PR #9](https://github.com/dmihovch/bnf-tool/pull/9) at
+`06c83186841d8f47622d25d507bb96e2b63838ee`. The coordinator reran the four
+checks above on that commit in the integration worktree. C2 owns the batch
+handlers. I1 owns generation, interactive dispatch, and Unix interruptions.
 
 ## Remaining CLI verification
 

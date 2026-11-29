@@ -33,7 +33,7 @@ The S1 assignment uses base revision `62a2f85` on
 | V1 | Integrated | [PR #6](https://github.com/dmihovch/bnf-tool/pull/6) merged at `d90d88e`. The handoff recorded 226 passing tests on Python 3.12.3 and 3.11.14, strict mypy, Ruff lint and formatting, and validation of all three example grammars. |
 | T1 | Integrated | [PR #7](https://github.com/dmihovch/bnf-tool/pull/7) merged at `c098061`. The merged baseline passed 254 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
 | L1 | Integrated | [PR #8](https://github.com/dmihovch/bnf-tool/pull/8) merged at `b2dd777`. The merged baseline passed 286 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
-| C1 | Ready for integration | 303 tests passed, including all example grammar checks through both CLI entry points. Strict mypy, Ruff lint and formatting passed in `.venv` on Python 3.12.3. |
+| C1 | Integrated | [PR #9](https://github.com/dmihovch/bnf-tool/pull/9) merged at `06c8318`. The coordinator verified that commit as `origin/master` and ran 303 tests, strict mypy, Ruff lint and formatting in `.venv` on Python 3.12.3. |
 
 S1 owns `src/bnf_workbench/source.py`, `tests/test_source.py`, and
 `docs/implementation/completed/source.md`. Documentation status updates belong
