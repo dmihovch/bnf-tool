@@ -12,7 +12,9 @@ from prompt_toolkit.application import create_app_session
 from prompt_toolkit.input import create_pipe_input
 from prompt_toolkit.output import DummyOutput
 
+from bnf_workbench import repl
 from bnf_workbench.diagnostics import DiagnosticCategory, GrammarError, OperationalError
+from bnf_workbench.generator import GenerationOptions, generate_inputs
 from bnf_workbench.grammar import validate_grammar
 from bnf_workbench.grammar_parser import load_grammar
 from bnf_workbench.parser import CompiledParser, ParseResult, compile_parser
@@ -291,3 +293,105 @@ def test_initial_failure_propagates_before_starting_the_prompt(
     with pytest.raises(error):
         run_repl(path)
     assert capsys.readouterr().out == ""
+
+
+@pytest.mark.parametrize("arguments", ["0", "-2", "1.5", "three", "1 2"])
+def test_generate_rejects_invalid_counts_before_querying_the_revision(
+    grammar_path: Path, arguments: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    session = _session(grammar_path)
+    original = session.parser
+    grammar_path.write_bytes(b"<S> ::= | E\n")
+
+    assert execute_command(session, f":generate {arguments}") is True
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert captured.err == "Usage: :generate [N] (N must be a positive integer).\n"
+    assert session.parser is original
+
+
+@pytest.mark.parametrize(("arguments", "count"), [("", 1), (" 4", 4)])
+def test_generate_prints_exactly_a_verified_batch_and_routes_warnings(
+    tmp_path: Path, arguments: str, count: int, capsys: pytest.CaptureFixture[str]
+) -> None:
+    grammar = tmp_path / "samples.bnf"
+    grammar.write_text(
+        '<S> ::= <Word> ";"\n<Word> ::= /[a-c]{3}/\n<Unused> ::= E\n', encoding="utf-8"
+    )
+    session = _session(grammar)
+
+    assert execute_command(session, f":generate{arguments}") is True
+
+    captured = capsys.readouterr()
+    assert captured.out.endswith("\n")
+    samples = captured.out.removesuffix("\n").split("\n\n")
+    assert len(samples) == count
+    for sample in samples:
+        assert isinstance(session.parser.parse(SourceText(sample)).tree, RuleNode)
+    assert captured.err.count("grammar warning: Rule <Unused> is unreachable") == 1
+
+
+def test_generate_reports_failure_without_emitting_sources(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    grammar = tmp_path / "unsupported.bnf"
+    grammar.write_text("<S> ::= <Word>\n<Word> ::= /(?=a)a/\n", encoding="utf-8")
+    session = _session(grammar)
+    assert isinstance(session.parser.parse(SourceText("a")).tree, RuleNode)
+
+    assert execute_command(session, ":generate 2") is True
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "generation error: Could not generate sample 1 for <S>" in captured.err
+    assert "Lexical rule <Word>" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_generate_skips_stale_revisions_and_recovers_with_valid_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    grammar = tmp_path / "revision.bnf"
+    grammar.write_bytes(b'<S> ::= "old"\n')
+    session = _session(grammar)
+    original, digest = session.parser, session.grammar_digest
+    calls: list[CompiledParser] = []
+
+    def record_generator(parser: CompiledParser, options: GenerationOptions) -> tuple[str, ...]:
+        calls.append(parser)
+        return generate_inputs(parser, options)
+
+    monkeypatch.setattr(repl, "generate_inputs", record_generator)
+    grammar.write_bytes(b"<S> ::= <Missing>\n")
+
+    assert execute_command(session, ":generate") is True
+    rejected = capsys.readouterr()
+    assert rejected.out == ""
+    assert "grammar error: Undefined symbol <Missing>." in rejected.err
+    assert "Generation skipped" in rejected.err
+    assert not calls
+    assert session.parser is original
+    assert session.grammar_digest == digest
+
+    grammar.write_bytes(b'<New> ::= "new"\n')
+    assert execute_command(session, ":generate 2") is True
+    accepted = capsys.readouterr()
+    assert accepted.out == "Grammar reloaded.\nStart symbol: <New>\nnew\n\nnew\n"
+    assert accepted.err == ""
+    assert calls == [session.parser]
+    assert session.parser is not original
+
+
+def test_prompt_can_generate_between_source_submissions(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "prompt.bnf"
+    path.write_bytes(b'<S> ::= "x"\n')
+
+    _run_interactive(path, b":help\rx\r:generate 2\rx\r:quit\r")
+
+    captured = capsys.readouterr()
+    assert ":generate [N]" in captured.out
+    assert captured.out.endswith("VALID\nx\n\nx\nVALID\n")
+    assert captured.err == ""

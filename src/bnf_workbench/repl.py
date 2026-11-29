@@ -18,12 +18,14 @@ from prompt_toolkit.key_binding import KeyBindings, KeyPressEvent
 from bnf_workbench.diagnostics import (
     Diagnostic,
     DiagnosticCategory,
+    GenerationError,
     GrammarError,
     InputSyntaxError,
     LexicalError,
     OperationalError,
     format_diagnostic,
 )
+from bnf_workbench.generator import GenerationOptions, generate_inputs
 from bnf_workbench.grammar import Grammar, validate_grammar
 from bnf_workbench.grammar_parser import parse_grammar
 from bnf_workbench.parser import CompiledParser, compile_parser
@@ -37,6 +39,7 @@ Ctrl+C discards the edit. Ctrl+D exits.
 :reload      Reload the grammar file.
 :rules       List the active grammar's rules.
 :tree        Toggle concrete parse tree display.
+:generate [N]  Generate verified inputs, with a default count of one.
 :quit        Exit the session."""
 _START_FAILURES = {"grammar.invalid_start", "grammar.nonproductive_start"}
 
@@ -142,8 +145,10 @@ def _print_warnings(parser: CompiledParser) -> None:
         print(format_diagnostic(warning), file=sys.stderr)
 
 
-def _report_reload(session: SessionState, result: ReloadResult, previous_start: str) -> None:
-    """Show a failed revision or report a newly committed parser."""
+def _refresh_session(session: SessionState, *, force: bool = False) -> ReloadResult:
+    """Check disk state and report the diagnostic or newly committed parser."""
+    previous_start = session.parser.grammar.start_symbol
+    result = reload_grammar(session, force=force)
     if result.diagnostic is not None:
         print(format_diagnostic(result.diagnostic), file=sys.stderr)
     if result.was_reloaded:
@@ -152,6 +157,31 @@ def _report_reload(session: SessionState, result: ReloadResult, previous_start: 
         if new_start != previous_start:
             print(f"Start symbol: <{new_start}>")
         _print_warnings(session.parser)
+    return result
+
+
+def _generate_submission(session: SessionState, arguments: list[str]) -> None:
+    """Generate a complete batch from the current grammar revision."""
+    try:
+        if len(arguments) > 1:
+            raise ValueError
+        options = GenerationOptions(count=int(arguments[0])) if arguments else GenerationOptions()
+    except ValueError:
+        print("Usage: :generate [N] (N must be a positive integer).", file=sys.stderr)
+        return
+
+    result = _refresh_session(session)
+    if not result.is_current:
+        print("Generation skipped because the grammar file could not be loaded.", file=sys.stderr)
+        return
+    if not result.was_reloaded:
+        _print_warnings(session.parser)
+    try:
+        generated = generate_inputs(session.parser, options)
+    except GenerationError as error:
+        print(format_diagnostic(error.diagnostic), file=sys.stderr)
+        return
+    print("\n\n".join(generated))
 
 
 def execute_command(session: SessionState, command: str) -> bool:
@@ -175,8 +205,7 @@ def execute_command(session: SessionState, command: str) -> bool:
                 print(f"Start symbol: <{parser.grammar.start_symbol}>")
                 _print_warnings(parser)
         case [":reload"]:
-            previous_start = session.parser.grammar.start_symbol
-            _report_reload(session, reload_grammar(session, force=True), previous_start)
+            _refresh_session(session, force=True)
         case [":rules"]:
             for rule in session.parser.grammar.grammar.rules:
                 print(f"<{rule.name}>")
@@ -184,8 +213,8 @@ def execute_command(session: SessionState, command: str) -> bool:
             session.is_tree_enabled = not session.is_tree_enabled
             preference = "enabled" if session.is_tree_enabled else "disabled"
             print(f"Parse tree display {preference}.")
-        case [":generate", *_]:
-            print("Generation is pending interactive integration.", file=sys.stderr)
+        case [":generate", *arguments]:
+            _generate_submission(session, arguments)
         case [":start", *_]:
             print("Usage: :start RULE", file=sys.stderr)
         case [name, *_] if name in {":help", ":reload", ":rules", ":tree", ":quit"}:
@@ -197,10 +226,7 @@ def execute_command(session: SessionState, command: str) -> bool:
 
 def _test_submission(session: SessionState, text: str) -> None:
     """Test against a current grammar revision and display the result."""
-    previous_start = session.parser.grammar.start_symbol
-    reload_result = reload_grammar(session)
-    _report_reload(session, reload_result, previous_start)
-    if not reload_result.is_current:
+    if not _refresh_session(session).is_current:
         print("Input was not tested because the grammar file could not be loaded.", file=sys.stderr)
         return
     try:

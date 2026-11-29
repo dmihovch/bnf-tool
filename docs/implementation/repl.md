@@ -58,7 +58,15 @@ show help remain available during invalid on-disk revisions.
 | `:reload` | Force recompilation of the current revision |
 | `:rules` | Display original rule names in declaration order |
 | `:tree` | Toggle tree display |
+| `:generate [N]` | Generate a verified batch from the current grammar |
 | `:quit` | Exit the session |
+
+`:generate` accepts an optional positive integer count and defaults to one
+result. It checks the current on-disk revision before calling the production
+generator. An invalid revision blocks generation and preserves session state.
+Grammar warnings and generation diagnostics appear on stderr. A completed
+batch appears on stdout, with a blank line between results and one final
+newline. The generator verifies each result through the current parser.
 
 ## Verification
 
@@ -83,7 +91,22 @@ Checks used the R1 worktree's editable `.venv` on Python 3.12.3.
 The R1 integration merge `c8a4b13` passed the same checks in the integration
 worktree with 387 tests, 23 mypy source files, and 41 formatted files.
 
-## Deferred work
+## I1 verification
 
-`:generate [N]` and no-source CLI dispatch remain assigned to I1. All R1 checks
-passed.
+I1 starts from shared base `a3b3d300686e82d580b1c8791dc5bcd2bc483f5e`.
+The generation tests cover default and explicit counts, invalid arguments,
+grammar warnings, generation diagnostics, stale-revision rejection, recovery
+with different valid bytes, and reparsing the complete batch. A pipe-input
+case submits source text before and after `:generate` in one session.
+
+Checks used the I1 REPL worktree's editable `.venv` on Python 3.12.3.
+
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 437 passed, including 37 REPL cases |
+| `python -m mypy` | Strict check passed for 24 source files |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | Passed, 42 files |
+
+The combined I1 checkpoint includes the no-source CLI dispatch tests. All
+I1 REPL topic checks passed.
