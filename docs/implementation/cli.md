@@ -2,14 +2,15 @@
 
 ## Owned concern and current implementation
 
-Implement command handlers in `src/bnf_workbench/cli.py`. Argument parsing,
-positive-number validation, dispatch, installed `bnf`, module invocation, help,
-version, and scaffold failure status are already implemented. The four handlers
-`run_check`, `run_test`, `run_generate`, and `run_tree` remain stubs.
+`src/bnf_workbench/cli.py` owns argument parsing, dispatch, output streams, and
+exit statuses for the installed and module entry points. C1 implements
+`run_check` and extends `tests/test_cli.py`. The C1 base revision is
+`b2dd777` on `codex/c1-cli-check`. F1 supplies grammar loading, V1 supplies
+validation and warnings, and D1 supplies diagnostic formatting.
 
-Keep exactly four primary subcommands: check, test, generate, tree. `argparse`
-owns usage errors. Do not add alternate grammar syntax, output formats, color,
-configuration files, plugin registration, or new commands.
+The CLI exposes four primary subcommands (`check`, `test`, `generate`, and
+`tree`). `argparse` owns usage errors, help, version, and option validation.
+The `run_test`, `run_generate`, and `run_tree` handlers remain pending.
 
 ## Domain contracts
 
@@ -32,11 +33,18 @@ interactive loading, subsequent commands, and reload transactions.
 
 ### check
 
-`run_check(path, start_symbol=None)` loads and validates without testing source
-or requiring parser compilation. Print `Grammar valid.`, selected `<start>`,
-syntactic count, lexical count, and production count. Production count is the
-sum of syntactic alternatives; lexical regex definitions are counted separately.
-Write warnings to stderr. Return SUCCESS on valid grammar, including warnings.
+`run_check(path, start_symbol=None)` loads a UTF-8 grammar and validates the
+selected start through the existing grammar APIs. A successful check prints
+`Grammar valid.`, a blank line, the selected `<start>`, and counts of
+syntactic rules, lexical rules, and productions to stdout. Productions count
+all syntactic alternatives, including epsilon. The lexical count covers regex
+definitions. The check performs only grammar loading and validation.
+
+Warnings appear on stderr in declaration order, and a valid grammar exits
+with status 0. Invalid BNF, validation errors, and invalid start selections
+produce a grammar diagnostic on stderr and status 2. Unreadable or non-UTF-8
+files produce an operational diagnostic on stderr and status 3. These failures
+leave stdout empty.
 
 ### test
 
@@ -107,14 +115,35 @@ contain real duplication; do not create generic command classes or forwarding
 service layers. Remove the scaffold-specific NotImplementedError catch and help
 epilog only after all domain handlers have working implementations.
 
-## Required tests
+## C1 verification
 
-Extend `tests/test_cli.py` with subprocess tests for installed bnf and
-`python -m bnf_workbench`: check summaries, file/string/stdin acceptance, empty
---string, stdin '-', alternate starts, VALID/INVALID routing, syntax and lexical
-errors, missing files, invalid UTF-8, grammar failures, generation counts,
-reproducible seeds, no generation contamination, concrete trees, warnings,
-missing/conflicting sources, and malformed numbers/options.
+`tests/test_cli.py` runs the installed `bnf` and `python -m bnf_workbench`
+outside the repository to verify help, version, and exact summaries for all
+three example grammars. Additional subprocess cases verify bare and bracketed
+start overrides, lexical-only grammars, warning order and stream routing,
+malformed BNF, undefined rules, invalid regexes and starts, missing files,
+and invalid UTF-8.
+
+Checks ran in the project `.venv` on Python 3.12.3.
+
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 303 passed, including 43 CLI cases |
+| `python -m mypy` | Strict check passed, 21 source files |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | Passed, 39 files |
+
+C1 is ready for integration. All C1 checks passed. C2 owns the batch handlers,
+and I1 owns generation dispatch, interactive dispatch, and scaffold removal.
+The Unix interruption policy remains a final CLI requirement.
+
+## Remaining CLI verification
+
+Extend `tests/test_cli.py` with subprocess cases for batch and interactive
+dispatch, file/string/stdin acceptance, empty `--string`, stdin `-`, alternate
+starts, VALID/INVALID routing, syntax and lexical errors, source file failures,
+generation counts, reproducible seeds, generation stdout, concrete trees,
+warnings, and missing or conflicting sources.
 
 Retain help/version tests outside the repository directory. Replace scaffold
 notice assertions with real command acceptance tests as each handler is completed.
