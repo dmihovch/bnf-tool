@@ -1,7 +1,6 @@
 include README.md
 include USAGE.md
 include AGENTS.md
-include completed/IMPLEMENTATION_PLAN.md
 include requirements-dev.lock
 include install.sh
 recursive-include docs *.md

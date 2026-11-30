@@ -1,7 +1,7 @@
 """Traditional BNF text frontend; no Lark syntax is exposed to users.
 
 Parsing establishes structural correctness. Semantic validation belongs to
-``grammar.validate_grammar``. See ``docs/implementation/completed/grammar_parser.md``.
+``grammar.validate_grammar``. See ``docs/contracts.md`` for grammar records.
 """
 
 from __future__ import annotations

@@ -1,7 +1,7 @@
 """Deterministic, parser-independent input tokenization.
 
 Categories contain original BNF identities, never generated Lark names.
-See ``docs/implementation/completed/lexer.md`` for matching and ignored-input precedence.
+See ``README.md`` for matching and ignored-input precedence.
 """
 
 from __future__ import annotations

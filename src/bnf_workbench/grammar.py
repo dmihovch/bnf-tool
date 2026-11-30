@@ -2,7 +2,7 @@
 
 Declaration order is preserved in tuples. Empty alternative symbol tuples
 represent explicit epsilon. All rule names are bare original BNF names.
-See ``docs/implementation/completed/grammar.md`` for invariants and depth semantics.
+See ``docs/contracts.md`` for invariants and depth semantics.
 """
 
 from __future__ import annotations

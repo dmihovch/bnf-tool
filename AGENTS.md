@@ -3,26 +3,12 @@
 Implement only the module or phase assigned by the user. Use behavioral checks
 as evidence that a domain operation succeeds.
 
-Read `completed/IMPLEMENTATION_PLAN.md`, `docs/architecture.md`, `docs/contracts.md`, and
-the assigned guide in `docs/implementation/` before changing a domain module.
-Follow the plan's task dependencies, file ownership, clarification protocol and
-integration checkpoints. The supplied full product requirements are in
-`docs/specification.md`.
+Read `docs/architecture.md` and `docs/contracts.md` before changing a domain
+module. The supplied full product requirements are in `docs/specification.md`.
 
-Keep implementation documentation aligned with delivered behavior. Before a
-task handoff, update its guide to describe what the code implements and what the
-checks verify. State deferred behavior and unresolved failures. Do not present
-requested behavior, planned algorithms, or scaffold notices as implemented
-facts.
-
-After the coordinator accepts a task as integrated, move its task-specific plan,
-assignment packet, or pre-build guide into a `completed/` subdirectory of its
-current planning directory. Store completed implementation guides in
-`docs/implementation/completed/`. Update links, indexes, and source references
-in the same change. Keep a multi-task plan in its active location while it has
-unfinished tasks. Record completed task status and evidence there. Move the
-whole plan into its sibling `completed/` directory after every task in it is
-complete. A ready handoff does not trigger archival.
+Keep the README, usage guide, architecture, and contracts aligned with delivered
+behavior. State deferred behavior and unresolved failures. Completed planning
+and handoff documents have been removed; do not add references to them.
 
 Use Python 3.11-compatible syntax, annotated parameters and return values, strict
 mypy checks, and descriptive docstrings. Preserve the `src` package layout and
@@ -34,9 +20,9 @@ input lexer is deterministic and independent of parser expectations. Lark names
 and exceptions remain inside `parser.py`. Generation must verify every result
 through the production lexer and parser.
 
-Public contract changes require updates to their producer, consumers, contract
-documentation, and relevant implementation guides. Keep source spans and original
-BNF names across boundaries. Avoid backend types in new shared records.
+Public contract changes require updates to their producer, consumers, and contract
+documentation. Keep source spans and original BNF names across boundaries. Avoid
+backend types in new shared records.
 
 Run `python -m pytest`, `python -m mypy`, `python -m ruff check .`, and
 `python -m ruff format --check .` after implementation. Use the project virtual

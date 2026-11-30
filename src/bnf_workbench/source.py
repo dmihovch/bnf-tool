@@ -2,7 +2,7 @@
 
 Offsets count Python string characters, starting at zero. Lines and columns
 start at one. Spans are half-open and retain the unmodified source text.
-See ``docs/implementation/completed/source.md`` for newline and coordinate rules.
+See ``docs/contracts.md`` for newline and coordinate rules.
 """
 
 from __future__ import annotations

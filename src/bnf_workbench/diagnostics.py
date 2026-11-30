@@ -1,7 +1,7 @@
 """Structured diagnostics and expected failures without terminal side effects.
 
 Only presentation boundaries print diagnostics or choose process exit statuses.
-See ``docs/implementation/completed/diagnostics.md`` for formatting and exception policy.
+See ``docs/contracts.md`` for formatting and exception policy.
 """
 
 from __future__ import annotations
