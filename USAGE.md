@@ -1,5 +1,18 @@
 # BNF Workbench usage
 
+## Installing, updating, and removing
+
+```sh
+./install.sh     # Install, update from the local checkout, or repair managed links.
+./uninstall.sh   # Remove installer-managed files and unchanged installer PATH blocks.
+```
+
+Repeated installs reuse unchanged Python and Neovim components. Obtain the
+desired source revision before updating. The installer does not fetch Git
+changes. Both scripts run without `sudo` and accept `--help`.
+The [installation guide](README.md#installation) lists requirements, paths,
+offline dependency setup, and uninstalling without the checkout.
+
 ## Commands
 
 | Command | Alias | Result |

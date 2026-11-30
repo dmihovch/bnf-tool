@@ -50,6 +50,48 @@ PIP_NO_INDEX=1 PIP_FIND_LINKS=/absolute/path/to/wheelhouse ./install.sh
 Dependency versions are pinned in [pyproject.toml](pyproject.toml).
 A CLI-only installation uses `pipx install .`.
 
+### Updating and repairing
+
+Update or replace the checkout, then rerun `./install.sh`. The script installs
+the local source revision; it does not fetch Git changes.
+
+- Unchanged, working Python and Neovim components are reused. A fully current
+  installation reports `BNF Workbench is already up to date`.
+- Python source, package metadata, README, or interpreter changes recreate the
+  private Python environment. Editor changes preserve the Python environment.
+- Lua and query changes reuse the compiled parser. Parser sources, Makefile,
+  platform, `CC`, or `CFLAGS` changes rebuild it.
+- Missing managed links and PATH setup are restored. Unrelated files are
+  preserved and reported as conflicts.
+- Unchanged reruns and editor-only updates require no Python downloads. Python
+  rebuilds require pip dependencies or the offline wheelhouse described above.
+- Installations made by older scripts rebuild once to establish update records.
+
+### Uninstalling
+
+```sh
+./uninstall.sh
+```
+
+The script removes installer-owned releases, matching CLI and editor symlinks,
+and unchanged PATH blocks added by the installer. Other shell settings, edited
+PATH blocks, replacement files, and plugin-manager installations are preserved.
+Recorded Neovim and shell paths remain available after changing `NVIM_APPNAME`
+or shells. Uninstall requires Bash, GNU coreutils, and Python 3.11+; Neovim,
+pip, and a compiler are unnecessary for recorded installations.
+
+The installed copy works after deleting the checkout:
+
+```sh
+"${XDG_DATA_HOME:-$HOME/.local/share}/bnf-workbench/current/uninstall.sh"
+```
+
+Use the same `HOME` and `XDG_DATA_HOME` as installation. Older installations
+without path records use the current Neovim data directory and standard Bash
+and Zsh startup files. Set the original `NVIM_APPNAME` and `ZDOTDIR` when
+uninstalling those installations. Rerunning uninstall succeeds if already
+removed. Manage CLI-only pipx installations with pipx.
+
 ## Development
 
 Use the project `.venv` with the `dev` extra.

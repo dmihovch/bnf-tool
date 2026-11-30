@@ -70,12 +70,27 @@ CompiledParser + GenerationOptions -> bounded expansion -> token lexemes
 
 ## Installation
 
-- The installer builds a private Python environment and editor parser in a new
-  per-user installation directory.
+- `install.sh` installs, updates from the local source revision, and repairs
+  managed links and PATH setup. It does not fetch source revisions.
+- Content fingerprints track Python packaging inputs and interpreter identity,
+  editor inputs, and parser build inputs separately.
+- Changed components are staged in a new per-user installation directory.
+  Unchanged components are reused through direct symlinks to their owning
+  release. Lua and query updates copy the existing parser binary.
 - CLI grammar validation and Neovim parsing and definition-mapping checks run
-  before activation.
+  before reuse or activation. Python reuse also requires `pip check` to pass.
 - CLI and Neovim runtime links use a shared `current` symlink.
+- A fully current installation retains its active release. Successful updates
+  remove releases that no longer own active components. Rollback backups are
+  retained if restoration fails.
 - Failed builds preserve the active installation. Activation failures restore
   managed links and shell startup files.
 - Installed files work without the checkout or network. Installation requires
-  Python dependencies from pip or an offline wheelhouse.
+  Python dependencies from pip or an offline wheelhouse when rebuilding Python.
+- Releases record managed Neovim sites and shell profiles as NUL-delimited
+  paths. Updates carry these records forward. Records are never sourced.
+- Each release includes both management scripts. `uninstall.sh` removes owned
+  releases and matching links, then removes only exact installer PATH blocks
+  from recorded profiles. Other profile edits and symlinked profiles survive.
+- Legacy installations without records use the current Neovim data location
+  and standard Bash and Zsh profile locations during uninstall.

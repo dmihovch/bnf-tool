@@ -1,5 +1,41 @@
 # Shared data contracts
 
+## Installation ownership and updates
+
+- `install.sh` and `uninstall.sh` accept no arguments except `--help` or `-h`.
+  Installation management does not add commands to the four-command CLI.
+- The installation root is `${XDG_DATA_HOME:-$HOME/.local/share}/bnf-workbench`.
+  `current` points to an immediate `installation-*` directory with the exact
+  `.bnf-workbench-install` ownership marker. Unrecognized pointers are rejected
+  before changing files.
+- `python-fingerprint`, `editor-fingerprint`, and `parser-fingerprint` contain
+  SHA-256 input digests. Missing digests require rebuilding the affected
+  component. Python inputs include package sources, metadata, README, and
+  interpreter identity. Parser inputs include generated sources, Makefile,
+  platform, `CC`, and `CFLAGS`; editor inputs also include Lua, queries, and its
+  README.
+- `venv` and `editor` are private component directories or direct symlinks to
+  those directories in another marked release under the same root. A release
+  that owns an active component remains installed until it is unused.
+- `managed-sites` and `managed-profiles` contain NUL-delimited absolute paths.
+  Updates preserve previous records and append new destinations without
+  duplication. Profile records identify installer PATH setup. A preexisting
+  PATH line without the installer comment remains user-owned.
+- A no-change rerun performs health checks, skips builds and pip installation,
+  and preserves `current`. Repairs and updates activate only after checks pass.
+- Uninstall removes symlinks only when their literal targets match the managed
+  `current` paths. It preserves replacement files and unrelated links.
+- Uninstall removes only the exact appended PATH block, including its installer
+  comment and surrounding newlines. Modified blocks remain. Other profile bytes
+  and profile symlinks are preserved; empty startup files may remain.
+- Uninstall removes marked installation directories and preserves unmarked
+  paths. Repeated uninstall succeeds. Legacy records are inferred only for an
+  active installation without path records, or an interrupted uninstall with
+  no active installation.
+- Source retrieval, pipx installations, and plugin-manager installations remain
+  outside these scripts' ownership. Legacy custom Neovim and Zsh locations
+  require their original environment settings during uninstall.
+
 ## Coordinates and ownership
 
 | Record | Contract |

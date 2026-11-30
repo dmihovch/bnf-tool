@@ -1,14 +1,18 @@
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from collections.abc import Mapping
+from importlib.metadata import distribution
 from pathlib import Path
+from zipfile import ZipFile
 
 import pytest
 
 INSTALLER = Path(__file__).resolve().parents[1] / "install.sh"
+UNINSTALLER = INSTALLER.with_name("uninstall.sh")
 INSTALLATION_MARKER = ".bnf-workbench-install"
 MARKER_CONTENT = "bnf-workbench installer\n"
 EDITOR_RUNTIME_FILES = (
@@ -394,9 +398,10 @@ def test_relative_data_directory_fails_before_installing(tmp_path: Path) -> None
     assert list(tmp_path.iterdir()) == []
 
 
-def test_help_runs_outside_the_checkout(tmp_path: Path) -> None:
+@pytest.mark.parametrize("script", [INSTALLER, UNINSTALLER])
+def test_help_runs_outside_the_checkout(tmp_path: Path, script: Path) -> None:
     result = subprocess.run(
-        ["bash", str(INSTALLER), "--help"],
+        ["bash", str(script), "--help"],
         cwd=tmp_path,
         check=False,
         capture_output=True,
@@ -408,4 +413,341 @@ def test_help_runs_outside_the_checkout(tmp_path: Path) -> None:
 
 
 def test_installer_has_valid_bash_syntax() -> None:
-    subprocess.run(["bash", "-n", str(INSTALLER)], check=True)
+    subprocess.run(["bash", "-n", str(INSTALLER), str(UNINSTALLER)], check=True)
+
+
+def run_uninstaller(environment: Mapping[str, str]) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["bash", str(UNINSTALLER)],
+        env=os.environ | environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("has_profile_symlink", [False, True])
+@pytest.mark.parametrize("profile_change", ["unchanged", "appended", "edited", "preexisting"])
+def test_uninstall_preserves_user_files_and_profile_changes(
+    tmp_path: Path, has_profile_symlink: bool, profile_change: str
+) -> None:
+    user_home = tmp_path / "home with spaces"
+    user_home.mkdir()
+    root = tmp_path / "data/bnf-workbench"
+    candidate = prepared_installation(root, "active")
+    prepared_installation(root, "retained")
+    current = root / "current"
+    command = user_home / ".local/bin/bnf"
+    sites = (tmp_path / "first nvim/site", tmp_path / "second nvim/site")
+    for site in sites:
+        result = run_installer_functions(
+            'activate_installation "$1" "$2" "$3" "$4"', candidate, current, command, site
+        )
+        assert result.returncode == 0, result.stderr
+    profile = user_home / ".bashrc"
+    if has_profile_symlink:
+        actual_profile = user_home / "dotfiles/bashrc"
+        actual_profile.parent.mkdir()
+        profile.symlink_to(actual_profile)
+    original = b"# Original configuration without a final newline"
+    block = b"\n# Added by the BNF Workbench installer.\n" + PATH_SETUP_LINE.encode() + b"\n"
+    profile.write_bytes(original + block)
+    recorded_profiles = b"" if profile_change == "preexisting" else os.fsencode(profile) + b"\0"
+    (candidate / "managed-profiles").write_bytes(recorded_profiles)
+    (candidate / "managed-sites").write_bytes(b"".join(os.fsencode(site) + b"\0" for site in sites))
+    expected = original
+    if profile_change == "appended":
+        profile.write_bytes(profile.read_bytes() + b"# My later edit\n")
+        expected += b"# My later edit\n"
+    elif profile_change == "edited":
+        profile.write_bytes(profile.read_bytes().replace(b"export PATH", b"export CUSTOM_PATH"))
+        expected = profile.read_bytes()
+    elif profile_change == "preexisting":
+        expected = profile.read_bytes()
+    unrelated = sites[0] / "plugin/other.lua"
+    unrelated.write_text("user plugin", encoding="utf-8")
+    replaced = sites[0] / "lua/bnf_workbench.lua"
+    replaced.unlink()
+    replaced.write_text("user replacement", encoding="utf-8")
+    unowned = root / "installation-unowned"
+    unowned.mkdir()
+    (unowned / "keep").write_text("user file", encoding="utf-8")
+    environment = {
+        "HOME": str(user_home),
+        "XDG_DATA_HOME": str(root.parent),
+        "NVIM_APPNAME": "different-app",
+        "SHELL": "/bin/fish",
+    }
+    result = run_uninstaller(environment)
+    assert result.returncode == 0, result.stderr
+    assert not current.is_symlink()
+    assert not command.is_symlink()
+    assert not candidate.exists()
+    assert not (root / "installation-retained").exists()
+    assert profile.is_symlink() == has_profile_symlink
+    assert profile.read_bytes() == expected
+    assert unrelated.read_text(encoding="utf-8") == "user plugin"
+    assert replaced.read_text(encoding="utf-8") == "user replacement"
+    assert (unowned / "keep").read_text(encoding="utf-8") == "user file"
+    for site in sites:
+        for relative_path in EDITOR_RUNTIME_FILES:
+            assert not (site / relative_path).is_symlink()
+    result = run_uninstaller(environment)
+    assert result.returncode == 0, result.stderr
+    assert "not installed" in result.stdout
+
+
+def test_uninstall_rejects_unowned_current_without_modification(tmp_path: Path) -> None:
+    root = tmp_path / "data/bnf-workbench"
+    root.mkdir(parents=True)
+    unrelated = tmp_path / "other"
+    unrelated.mkdir()
+    (unrelated / "keep").write_text("user file", encoding="utf-8")
+    (root / "current").symlink_to(unrelated)
+    result = run_uninstaller({"HOME": str(tmp_path), "XDG_DATA_HOME": str(root.parent)})
+    assert result.returncode == 1
+    assert "Unrecognized installation" in result.stderr
+    assert (root / "current").readlink() == unrelated
+    assert (unrelated / "keep").read_text(encoding="utf-8") == "user file"
+
+
+def test_uninstall_removes_legacy_runtime_and_path_setup(tmp_path: Path) -> None:
+    user_home = tmp_path / "home"
+    user_home.mkdir()
+    root = tmp_path / "data/bnf-workbench"
+    previous = prepared_installation(root, "legacy")
+    current = root / "current"
+    current.symlink_to(previous)
+    command = user_home / ".local/bin/bnf"
+    command.parent.mkdir(parents=True)
+    command.symlink_to(current / "venv/bin/bnf")
+    site = tmp_path / "data/legacy-nvim/site"
+    plugin = site / "plugin/bnf_workbench.lua"
+    plugin.parent.mkdir(parents=True)
+    plugin.symlink_to(current / "editor/bootstrap.lua")
+    package = site / "pack/bnf-workbench/start/bnf-workbench"
+    package.parent.mkdir(parents=True)
+    package.symlink_to(current / "editor")
+    zsh_directory = tmp_path / "zsh"
+    zsh_directory.mkdir()
+    profile = zsh_directory / ".zshrc"
+    original = b"# Original configuration\n"
+    profile.write_bytes(
+        original + b"\n# Added by the BNF Workbench installer.\n" + PATH_SETUP_LINE.encode() + b"\n"
+    )
+    # The failing command checks the legacy fallback when Neovim is unavailable.
+    commands = tmp_path / "commands"
+    commands.mkdir()
+    (commands / "nvim").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    (commands / "nvim").chmod(0o755)
+    result = run_uninstaller(
+        {
+            "HOME": str(user_home),
+            "XDG_DATA_HOME": str(root.parent),
+            "NVIM_APPNAME": "legacy-nvim",
+            "ZDOTDIR": str(zsh_directory),
+            "PATH": str(commands) + os.pathsep + os.environ["PATH"],
+        }
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not current.is_symlink()
+    assert not command.is_symlink()
+    assert not plugin.is_symlink()
+    assert not package.is_symlink()
+    assert not previous.exists()
+    assert profile.read_bytes() == original
+
+
+def test_fingerprints_follow_content_and_ignore_generated_files(tmp_path: Path) -> None:
+    source = tmp_path / "src/bnf_workbench"
+    source.mkdir(parents=True)
+    (source / "cli.py").write_text("# First revision\n", encoding="utf-8")
+    (tmp_path / "README.md").write_text("# Package\n", encoding="utf-8")
+    (tmp_path / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+
+    def fingerprint() -> str:
+        result = run_installer_functions('component_fingerprint "$1" python', tmp_path)
+        assert result.returncode == 0, result.stderr
+        return result.stdout
+
+    original = fingerprint()
+    activated = run_installer_functions(
+        'component_fingerprint "$1" python',
+        tmp_path,
+        environment={"PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"]},
+    )
+    assert activated.returncode == 0, activated.stderr
+    assert activated.stdout == original
+    (source / "__pycache__").mkdir()
+    (source / "__pycache__/cli.cpython-311.pyc").write_bytes(b"generated bytecode")
+    (source / "cli.py").touch()
+    assert fingerprint() == original
+    (source / "cli.py").write_text("# Other revision\n", encoding="utf-8")
+    assert fingerprint() != original
+
+
+def make_offline_wheelhouse(directory: Path) -> None:
+    """Repackage the test environment's dependencies for network-free installation."""
+    directory.mkdir()
+    for name in ("setuptools", "wheel", "packaging", "lark", "prompt_toolkit", "exrex", "wcwidth"):
+        package = distribution(name)
+        wheel_metadata = package.read_text("WHEEL")
+        assert wheel_metadata is not None
+        tag = next(
+            line.removeprefix("Tag: ")
+            for line in wheel_metadata.splitlines()
+            if line.startswith("Tag: ")
+        )
+        filename = f"{name}-{package.version}-{tag}.whl"
+        assert package.files is not None
+        with ZipFile(directory / filename, "w") as wheel:
+            for relative in package.files:
+                if ".." not in relative.parts and relative.suffix != ".pyc":
+                    wheel.write(str(package.locate_file(relative)), str(relative))
+
+
+def test_install_update_repair_and_standalone_uninstall(tmp_path: Path) -> None:
+    """Exercise real pip builds, CLI checks, compilation, and Neovim runtime checks."""
+    if shutil.which("nvim") is None or shutil.which("make") is None or shutil.which("cc") is None:
+        pytest.skip("Installer integration requires Neovim, make, and a C compiler")
+    neovim = subprocess.run(
+        [
+            "nvim",
+            "--headless",
+            "-u",
+            "NONE",
+            "-i",
+            "NONE",
+            "-n",
+            "--cmd",
+            "lua if vim.fn.has('nvim-0.11') == 0 then vim.cmd('cquit 1') end",
+            "-c",
+            "qa!",
+        ],
+        env=os.environ | {"NVIM_LOG_FILE": str(tmp_path / "neovim.log")},
+        capture_output=True,
+        check=False,
+    )
+    if neovim.returncode != 0:
+        pytest.skip("Installer integration requires a working Neovim 0.11+")
+    repository = tmp_path / "checkout"
+    repository.mkdir()
+    for name in ("src", "editors", "examples"):
+        shutil.copytree(
+            INSTALLER.parent / name,
+            repository / name,
+            ignore=shutil.ignore_patterns("__pycache__", "node_modules", "parser", ".pytest_cache"),
+        )
+    for name in ("install.sh", "uninstall.sh", "README.md", "pyproject.toml"):
+        shutil.copy2(INSTALLER.parent / name, repository / name)
+    wheelhouse = tmp_path / "wheelhouse"
+    make_offline_wheelhouse(wheelhouse)
+    user_home = tmp_path / "home"
+    user_home.mkdir()
+    environment = os.environ | {
+        "HOME": str(user_home),
+        "SHELL": "/bin/bash",
+        "XDG_DATA_HOME": str(tmp_path / "data"),
+        "XDG_CONFIG_HOME": str(tmp_path / "config"),
+        "XDG_STATE_HOME": str(tmp_path / "state"),
+        "XDG_CACHE_HOME": str(tmp_path / "cache"),
+        "NVIM_APPNAME": "bnf-installer-test",
+        "PIP_NO_INDEX": "1",
+        "PIP_FIND_LINKS": str(wheelhouse),
+        "PIP_NO_CACHE_DIR": "1",
+    }
+
+    def install() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", str(repository / "install.sh")],
+            cwd=tmp_path,
+            env=environment,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    result = install()
+    assert result.returncode == 0, result.stdout + result.stderr
+    current = tmp_path / "data/bnf-workbench/current"
+    first = current.resolve()
+    python_component = (current / "venv").resolve()
+    editor_component = (current / "editor").resolve()
+    result = install()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "already up to date" in result.stdout
+    assert current.resolve() == first
+
+    command = user_home / ".local/bin/bnf"
+    command.unlink()
+    site = tmp_path / "data/bnf-installer-test/site"
+    (site / "parser/bnf_workbench.so").unlink()
+    (user_home / ".bashrc").write_text("# My configuration\n", encoding="utf-8")
+    result = install()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (current / "venv").resolve() == python_component
+    assert (current / "editor").resolve() == editor_component
+    assert command.is_symlink()
+    assert (site / "parser/bnf_workbench.so").is_symlink()
+    assert (user_home / ".bashrc").read_text().count(PATH_SETUP_LINE) == 1
+
+    lua_source = repository / "editors/tree-sitter-bnf-workbench/lua/bnf_workbench.lua"
+    with lua_source.open("a", encoding="utf-8") as stream:
+        stream.write("\n-- Updated runtime\n")
+    result = install()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Reusing the unchanged Tree-sitter parser" in result.stdout
+    assert "Building the Neovim" not in result.stdout
+    assert (current / "venv").resolve() == python_component
+    assert (current / "editor").resolve() != editor_component
+    assert (site / "lua/bnf_workbench.lua").read_text().endswith("-- Updated runtime\n")
+    editor_component = (current / "editor").resolve()
+
+    cli_source = repository / "src/bnf_workbench/cli.py"
+    with cli_source.open("a", encoding="utf-8") as stream:
+        stream.write("\n# Updated CLI\n")
+    result = install()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (current / "venv").resolve() != python_component
+    assert (current / "editor").resolve() == editor_component
+    assert "Building the Neovim" not in result.stdout
+    installed_cli = next((current / "venv/lib").glob("python*/site-packages/bnf_workbench/cli.py"))
+    assert installed_cli.read_text().endswith("# Updated CLI\n")
+    assert not python_component.exists()
+
+    parser_source = repository / "editors/tree-sitter-bnf-workbench/src/parser.c"
+    original_parser = parser_source.read_bytes()
+    parser_source.write_bytes(original_parser + b"\ninvalid C source\n")
+    active = current.resolve()
+    releases = set(current.parent.iterdir())
+    result = install()
+    assert result.returncode != 0
+    assert current.resolve() == active
+    assert set(current.parent.iterdir()) == releases
+    parser_source.write_bytes(original_parser)
+
+    environment["NVIM_APPNAME"] = "second-app"
+    environment["SHELL"] = "/bin/zsh"
+    environment["ZDOTDIR"] = str(tmp_path / "zsh settings")
+    result = install()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "Installing BNF" not in result.stdout
+    assert "Building the Neovim" not in result.stdout
+    second_site = tmp_path / "data/second-app/site"
+    assert (second_site / "parser/bnf_workbench.so").is_symlink()
+    shutil.rmtree(repository)
+    result = subprocess.run(
+        ["bash", str(current / "uninstall.sh")],
+        env=environment | {"SHELL": "/bin/fish", "NVIM_APPNAME": "third-app"},
+        cwd=tmp_path,
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert not current.parent.exists()
+    assert not command.is_symlink()
+    assert not (site / "parser/bnf_workbench.so").is_symlink()
+    assert not (second_site / "parser/bnf_workbench.so").is_symlink()
+    assert (user_home / ".bashrc").read_text() == "# My configuration\n"
+    assert (tmp_path / "zsh settings/.zshrc").read_bytes() == b""
