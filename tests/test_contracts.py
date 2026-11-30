@@ -50,3 +50,9 @@ def test_expected_failure_retains_structured_diagnostic() -> None:
 def test_generation_options_reject_nonpositive_limits(count: int, max_depth: int) -> None:
     with pytest.raises(ValueError):
         GenerationOptions(count=count, max_depth=max_depth)
+
+
+@pytest.mark.parametrize("minimum", [0, -1])
+def test_generation_options_reject_nonpositive_minimum_depth(minimum: int) -> None:
+    with pytest.raises(ValueError):
+        GenerationOptions(min_depth=minimum)

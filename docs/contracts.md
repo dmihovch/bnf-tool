@@ -121,12 +121,37 @@ its accompanying diagnostic belongs on stderr.
 
 ## Generation and session state
 
-`GenerationOptions(count=1, max_depth=20, seed=None)` requires positive count and
-depth. Internal safety budgets are implementation constants, not new CLI options.
+`GenerationOptions(count=1, max_depth=30, seed=None, min_depth=1, all_rules=False)`
+requires positive count, maximum depth, and minimum depth. The minimum is capped
+at the deepest terminating derivation within the maximum and internal expansion
+budget. A maximum below the start's minimum terminating depth raises an error.
+Depth counts named applications on the longest path, including lexical rules.
+Candidates choose a random allowance from the upper half of the attainable
+range, subject to the minimum, and guide a randomly chosen path toward it.
+Internal safety budgets are implementation constants, not new CLI options.
 `generate_inputs(CompiledParser, GenerationOptions)` returns exactly `count`
 strings after all pass the same compiled parser. Failure raises `GenerationError`
 and returns no partial batch. Equal seeds reproduce the full batch when grammar,
 options, and dependency versions are equal.
+
+The returned parse tree must satisfy the capped minimum and maximum depth.
+With `all_rules=True`, every declared rule must occur with a printable,
+non-whitespace token descendant in every returned parse tree. Syntactic rules
+count through their token descendants; lexical rules count through their own
+token. Epsilon, whitespace-only leaves, ignored text, and rule choices discarded
+by ambiguity resolution do not establish coverage. The mode covers named rules,
+not every alternative. Infeasible coverage or exhausted attempts raises
+`generation.rule_coverage` with original BNF names and a grammar span.
+
+CLI generation and interactive `:generate [N] [OPTIONS]` share option syntax:
+`--count`/`-n`, `--max-depth`/`-d`, `--min-depth`/`-m`, `--seed`/`-s`, and
+`--all-rules`/`-a`. An interactive positional count conflicts with `--count`.
+CLI command aliases are `c`, `t`, `g`, and `tr` for `check`, `test`, `generate`,
+and `tree`. CLI options also support `--start`/`-r`, `--string`/`-i`,
+`--help`/`-h`, and `--version`/`-v` on their existing command surfaces.
+Interactive command aliases are `:h`, `:s`, `:r`, `:rl`, `:t`, `:g`, and `:q`
+for help, start, reload, rules, tree, generate, and quit. Aliases preserve argument
+validation, stream routing, and exit behavior.
 
 `SessionState(grammar_path, parser, grammar_digest, is_tree_enabled=False)` is the
 only mutable shared application record. Its digest is SHA-256 over the exact

@@ -44,7 +44,9 @@ def _run_cli(
     )
 
 
-@pytest.mark.parametrize("command", [None, "check", "test", "generate", "tree"])
+@pytest.mark.parametrize(
+    "command", [None, "check", "test", "generate", "tree", "c", "t", "g", "tr"]
+)
 def test_help_is_available_without_loading_files(
     command: str | None, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -70,6 +72,8 @@ def test_help_is_available_without_loading_files(
         ["generate", "language.bnf", "--count", "0"],
         ["generate", "language.bnf", "--count", "wrong"],
         ["generate", "language.bnf", "--max-depth", "-1"],
+        ["g", "language.bnf", "-m", "0"],
+        ["g", "language.bnf", "--min-depth", "wrong"],
         ["test", "language.bnf", "--count", "3"],
     ],
 )
@@ -104,7 +108,7 @@ def test_input_source_syntax_preserves_empty_and_multiline_strings(
 
 
 @pytest.mark.parametrize("command", _ENTRY_POINTS)
-@pytest.mark.parametrize("option", ["--help", "--version"])
+@pytest.mark.parametrize("option", ["--help", "--version", "-h", "-v"])
 def test_installed_entry_points_work_outside_the_repository(
     command: tuple[str, ...], option: str, tmp_path: Path
 ) -> None:
@@ -112,7 +116,7 @@ def test_installed_entry_points_work_outside_the_repository(
 
     assert result.returncode == ExitStatus.SUCCESS
     assert result.stderr == ""
-    if option == "--help":
+    if option in {"--help", "-h"}:
         assert result.stdout.startswith("usage: bnf")
     else:
         assert result.stdout == f"bnf {__version__}\n"
@@ -483,6 +487,56 @@ def test_generate_single_result_has_one_output_terminator(
     assert result.returncode == ExitStatus.SUCCESS
     assert result.stdout == expected
     assert result.stderr == ""
+
+
+@pytest.mark.parametrize("entry_point", _ENTRY_POINTS)
+@pytest.mark.parametrize(
+    ("long_arguments", "short_arguments"),
+    [
+        (("check", "--start", "Root"), ("c", "-r", "Root")),
+        (("test", "--start", "Root", "--string", "abc"), ("t", "-r", "Root", "-i", "abc")),
+        (("tree", "--string", "abc"), ("tr", "-i", "abc")),
+        (
+            (
+                "generate",
+                "--start",
+                "Root",
+                "--count",
+                "3",
+                "--seed",
+                "42",
+                "--min-depth",
+                "100",
+                "--max-depth",
+                "100",
+                "--all-rules",
+            ),
+            ("g", "-r", "Root", "-n", "3", "-s", "42", "-m", "100", "-d", "100", "-a"),
+        ),
+    ],
+)
+def test_short_commands_and_options_match_full_commands(
+    entry_point: tuple[str, ...],
+    tmp_path: Path,
+    long_arguments: tuple[str, ...],
+    short_arguments: tuple[str, ...],
+) -> None:
+    grammar = tmp_path / "language.bnf"
+    grammar.write_text("<Root> ::= <Word>\n<Word> ::= /[a-c]{3}/\n", encoding="utf-8")
+    full = _run_cli(entry_point, tmp_path, long_arguments[0], grammar.name, *long_arguments[1:])
+    short = _run_cli(entry_point, tmp_path, short_arguments[0], grammar.name, *short_arguments[1:])
+    assert full.returncode == short.returncode == ExitStatus.SUCCESS
+    assert full.stdout == short.stdout
+    assert full.stderr == short.stderr == ""
+
+
+def test_generate_all_rules_failure_prints_no_partial_batch(tmp_path: Path) -> None:
+    grammar = tmp_path / "language.bnf"
+    grammar.write_text('<Root> ::= <Empty> "x"\n<Empty> ::= E\n', encoding="utf-8")
+    result = _run_cli(_MODULE_COMMAND, tmp_path, "g", grammar.name, "-a", "-n", "3")
+    assert result.returncode == ExitStatus.OPERATION_FAILED
+    assert result.stdout == ""
+    assert "Unavailable rules: <Empty>" in result.stderr
 
 
 @pytest.mark.parametrize(

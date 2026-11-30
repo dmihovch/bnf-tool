@@ -51,18 +51,24 @@ A submission whose first non-whitespace character is `:` invokes
 produce a message on stderr. Commands that operate on session preferences or
 show help remain available during invalid on-disk revisions.
 
-| Command | Behavior |
-| --- | --- |
-| `:help` | Show commands and editing bindings |
-| `:start RULE` | Validate and compile the requested start from the current bytes before committing a new parser |
-| `:reload` | Force recompilation of the current revision |
-| `:rules` | Display original rule names in declaration order |
-| `:tree` | Toggle tree display |
-| `:generate [N]` | Generate a verified batch from the current grammar |
-| `:quit` | Exit the session |
+| Command | Alias | Behavior |
+| --- | --- | --- |
+| `:help` | `:h` | Show commands and editing bindings |
+| `:start RULE` | `:s RULE` | Validate and compile the requested start from the current bytes before committing a new parser |
+| `:reload` | `:r` | Force recompilation of the current revision |
+| `:rules` | `:rl` | Display original rule names in declaration order |
+| `:tree` | `:t` | Toggle tree display |
+| `:generate [N] [OPTIONS]` | `:g [N] [OPTIONS]` | Generate a verified batch from the current grammar |
+| `:quit` | `:q` | Exit the session |
 
 `:generate` accepts an optional positive integer count and defaults to one
-result. It checks the current on-disk revision before calling the production
+result. It shares option definitions with CLI generation through `arguments.py`:
+`--count`/`-n`, `--max-depth`/`-d` (default 30), `--min-depth`/`-m` (default 1),
+`--seed`/`-s`, and `--all-rules`/`-a`. A positional count conflicts with
+`--count`. Invalid options, counts, and depths produce usage text before any
+grammar reload. Oversized depth requests cap in the generator. Each all-rules
+case covers every named rule with visible token descendants in its parsed tree.
+It checks the current on-disk revision before calling the production
 generator. An invalid revision blocks generation and preserves session state.
 Grammar warnings and generation diagnostics appear on stderr. A completed
 batch appears on stdout, with a blank line between results and one final
@@ -112,3 +118,17 @@ I1 REPL head `85f9cb2d80aacf38699ba50835cadcda97e9b487` passed all topic
 checks. The combined I1 checkpoint passed 449 tests, strict mypy, and both
 Ruff checks. Its no-source CLI session tests source, trees, and generation
 in one prompt session.
+
+## Generation controls and alias verification
+
+Tests compare each interactive alias with its full command's output, return
+value, and session preferences. Generation tests compare full CLI-style options
+with short flags and the positional count, verify depth capping and seeded
+batches, and reject invalid controls before reading a stale grammar. A live
+Prompt Toolkit session runs short help, rules, tree, generation, and quit
+commands around a source submission.
+
+The project `.venv` on Python 3.12.3 passed `python -m pytest` with 529 tests,
+`python -m mypy` with 26 checked source files, `python -m ruff check .`, and
+`python -m ruff format --check .` with 48 formatted files. The extension has no
+unresolved check failures.

@@ -26,6 +26,7 @@ testing reloads grammar files transactionally before testing or generating.
 | `tree` | Concrete-tree records and text rendering | `source`, `lexer` token records |
 | `parser` | BNF-to-Lark translation, adapter, full parse, tree conversion | `grammar`, `lexer`, `tree`, `diagnostics`, Lark |
 | `generator` | Bounded expansion, regex sampling, serialization, verification | `parser`, `grammar`, Exrex |
+| `arguments` | Shared generation option syntax and short flags | `generator` defaults, argparse |
 | `repl` | Editing, commands, session state, reload transactions | Public domain APIs, Prompt Toolkit |
 | `cli` | CLI syntax, dispatch, streams, exit statuses | Public domain APIs and REPL |
 
@@ -101,6 +102,14 @@ introduced for hypothetical features.
   to diagnostic formatting. CRLF is one logical line ending.
 - Generation depth counts rule applications, including lexical-rule expansion.
   A lexical start, literal-only rule, or epsilon rule has minimum depth one.
+- Generation defaults to maximum depth 30 and chooses a random allowance in
+  the upper half of the attainable range. A requested minimum caps at the
+  deepest derivation within the maximum and internal expansion budget.
+- All-rules generation checks visible token descendants for every declared
+  rule in each production parse tree. Empty, ignored, and whitespace-only
+  expansions do not establish coverage.
+- CLI and interactive generation share their option definitions in `arguments`.
+  Short command and option aliases preserve the full forms' behavior.
 - Generation returns a complete verified batch before the CLI prints it.
 - Direct dependencies are pinned to the installed and tested versions. The
   development lock is an environment snapshot without artifact hashes.

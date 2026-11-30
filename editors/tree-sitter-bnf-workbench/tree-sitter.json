@@ -1,0 +1,18 @@
+{
+  "grammars": [
+    {
+      "name": "bnf_workbench",
+      "camelcase": "BnfWorkbench",
+      "scope": "source.bnf_workbench",
+      "path": ".",
+      "file-types": ["bnf"],
+      "highlights": "queries/bnf_workbench/highlights.scm",
+      "locals": "queries/bnf_workbench/locals.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "description": "Traditional BNF with BNF Workbench lexical productions"
+  },
+  "bindings": {}
+}

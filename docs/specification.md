@@ -598,6 +598,11 @@ All commands must provide `--help`.
 
 The executable must also support `--version`.
 
+The four commands accept aliases `c`, `t`, `g`, and `tr` for `check`, `test`,
+`generate`, and `tree`. Every command accepts `-h` for `--help` and `-r` for
+`--start`. `test` and `tree` accept `-i` for `--string`. The executable accepts
+`-v` for `--version`.
+
 ### 8.1 Check
 
 Validate a grammar file without testing any input.
@@ -684,10 +689,12 @@ bnf generate language.bnf
 Supported options:
 
 ```text
---count N
---start RULE
---seed N
---max-depth N
+--count N       -n N
+--start RULE    -r RULE
+--seed N        -s N
+--max-depth N   -d N
+--min-depth N   -m N
+--all-rules     -a
 ```
 
 Examples:
@@ -706,8 +713,23 @@ bnf generate language.bnf \
 Default values:
 
 - Count: 1.
-- Maximum derivation depth: 20.
+- Maximum derivation depth: 30.
+- Minimum derivation depth: 1, with a random depth allowance in the upper half
+  of the attainable range for each candidate.
+- All-rules coverage: disabled.
 - Seed: randomly selected unless explicitly supplied.
+
+Depth counts named rule applications along the longest path, including lexical
+rules. `--min-depth` is capped at the deepest terminating derivation within
+`--max-depth` and the internal expansion budget. Requests above a finite
+grammar's longest depth succeed at that depth. A maximum below the start's
+minimum terminating depth produces an error.
+
+`--all-rules` requires each generated case's parsed tree to contain every
+declared syntactic and lexical rule with a printable, non-whitespace token
+descendant. Epsilon and ignored text do not count. The option covers named
+rules, not every alternative. Unavailable rules and exhausted coverage attempts
+produce a diagnostic and no partial batch.
 
 One generated input should be written directly to standard output, making it possible to redirect the output into a source file.
 
@@ -812,15 +834,20 @@ VALID
 
 ### 9.1 Interactive commands
 
-| Command | Behavior |
-|---|---|
-| `:help` | Display interactive commands |
-| `:start RULE` | Select a different start symbol |
-| `:reload` | Reload the grammar file |
-| `:rules` | List available rule names |
-| `:tree` | Toggle parse tree display |
-| `:generate [N]` | Generate valid inputs |
-| `:quit` | Exit the session |
+| Command | Alias | Behavior |
+|---|---|---|
+| `:help` | `:h` | Display interactive commands |
+| `:start RULE` | `:s RULE` | Select a different start symbol |
+| `:reload` | `:r` | Reload the grammar file |
+| `:rules` | `:rl` | List available rule names |
+| `:tree` | `:t` | Toggle parse tree display |
+| `:generate [N] [OPTIONS]` | `:g [N] [OPTIONS]` | Generate valid inputs |
+| `:quit` | `:q` | Exit the session |
+
+Interactive generation accepts `--count`/`-n`, `--max-depth`/`-d`,
+`--min-depth`/`-m`, `--seed`/`-s`, and `--all-rules`/`-a` with the same defaults
+and validation as CLI generation. A positional count conflicts with `--count`.
+For example, `:g 3 -m 15 -d 25 -a -s 42` generates three cases.
 
 Keep this command set small.
 
@@ -892,6 +919,12 @@ Before generation, determine which rules can terminate and calculate the minimum
 
 As generation approaches its depth limit, restrict production selection to alternatives capable of terminating within the remaining depth.
 
+Compute the deepest terminating derivation and potentially visible named rules
+for the reachable rule/depth pairs. Select a candidate depth allowance from the
+upper half of the attainable range, subject to the requested minimum. Guide a
+randomly chosen path toward that depth. Other production choices remain random.
+All-rules mode prefers alternatives that can reach additional uncovered rules.
+
 Also impose reasonable internal limits on generated token counts, total expansions, and generation attempts.
 
 If the requested start symbol cannot produce an input within the configured limits, report an error rather than hanging.
@@ -949,6 +982,10 @@ When whitespace is significant, preserve the exact generated terminal sequence w
 ### 10.5 Generated input verification
 
 Every generated input must be reprocessed by the application's lexer and parser before being returned.
+
+Verify the returned tree's named-rule depth against the capped minimum and the
+maximum. In all-rules mode, verify visible rule coverage in the returned tree.
+Choices discarded by ambiguity resolution do not count as rule coverage.
 
 This is mandatory.
 

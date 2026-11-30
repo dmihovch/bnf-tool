@@ -13,6 +13,13 @@ The CLI exposes four primary subcommands (`check`, `test`, `generate`, and
 C2 implements batch `run_test` and `run_tree`. I1 adds no-source interactive
 dispatch, verified generation, and the process interruption policy.
 
+The command aliases are `c`, `t`, `g`, and `tr`. Each subparser normalizes its
+alias to the full command before dispatch. All commands accept `--start`/`-r`
+and `--help`/`-h`; `test` and `tree` accept `--string`/`-i`; the executable
+accepts `--version`/`-v`. Long-option abbreviation is disabled.
+`src/bnf_workbench/arguments.py` owns shared generation option definitions and
+positive integer validation for CLI and REPL use.
+
 ## Domain contracts
 
 Load grammar with `load_grammar(Path) -> Grammar`. Validate using
@@ -79,6 +86,14 @@ serve human inspection.
 
 Generated stdout contains source and its separators. Grammar warnings and
 generation errors use stderr. A failed generation leaves stdout empty.
+
+Generation controls are `--count`/`-n` (default 1), `--max-depth`/`-d`
+(default 30), `--min-depth`/`-m` (default 1), `--seed`/`-s`, and
+`--all-rules`/`-a` (default disabled). The CLI forwards all controls to
+`GenerationOptions`. Oversized depth requests cap in the generator; a maximum
+below the start's minimum remains a generation error. Every case in all-rules
+mode must cover every named rule with visible token descendants in its parsed
+tree. Failed coverage returns status 3 and leaves stdout empty.
 
 ### tree
 
@@ -182,3 +197,16 @@ trees, submits a source, generates two verified inputs, and quits. The
 integration checkout passed all four checks again after scaffold removal,
 with 449 tests, 24 mypy source files, and 42 formatted files. Q1 owns final
 distribution verification. The CLI has no unresolved check failures.
+
+## Depth controls and alias verification
+
+Subprocess tests compare full and short commands through both installed entry
+points for check, test, tree, and generation. Generation comparisons use every
+short option, visible rule coverage, and oversized minimum and maximum depths.
+Other cases cover short help and version options, invalid minimum depths, and
+coverage failures with empty stdout.
+
+The project `.venv` on Python 3.12.3 passed `python -m pytest` with 529 tests,
+`python -m mypy` with 26 checked source files, `python -m ruff check .`, and
+`python -m ruff format --check .` with 48 formatted files. The extension has no
+unresolved check failures.

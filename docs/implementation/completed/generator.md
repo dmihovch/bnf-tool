@@ -2,7 +2,8 @@
 
 ## Public interface
 
-`generate_inputs(parser, GenerationOptions(count=1, max_depth=20, seed=None))`
+`generate_inputs(parser, GenerationOptions(count=1, max_depth=30, seed=None,
+min_depth=1, all_rules=False))`
 returns a tuple of exactly `count` strings or raises `GenerationError`. The
 generator verifies each candidate with the supplied `CompiledParser.parse`
 using a `SourceText` named `<generated>`. A failed request raises before any
@@ -18,10 +19,29 @@ inside lexemes. An empty tuple serializes to empty text.
   It rejects a depth smaller than the selected start's minimum before
   initializing randomness.
 - A work stack visits symbols in source order. At each syntactic rule it
-  selects from declaration-ordered alternatives whose references can all
-  terminate within the remaining path depth. Each named application, including
+  selects from alternatives whose references can all terminate within the
+  remaining path depth. Each named application, including
   a lexical rule or epsilon production, consumes one level. Epsilon emits
   zero lexemes.
+- An iterative, request-local analysis caches the maximum terminating depth
+  and potentially visible rule names for reachable rule/depth pairs. Rule names
+  use bit sets during expansion. The analysis uses validated minimum depths to
+  exclude nonterminating alternatives.
+- Each candidate draws a depth allowance from the upper half of the attainable
+  range, bounded below by the requested minimum and the start's minimum. One
+  randomly chosen child path is guided toward that depth. Alternative and
+  child selection use the request's random stream.
+- Minimum-depth requests cap at the deepest derivation allowed by the maximum
+  and the rule expansion budget. Finite grammars accept oversized requests.
+  A maximum below the start's minimum remains an error.
+- All-rules mode prefers alternatives that can reach more unvisited rules.
+  Each first occurrence must produce visible text. A postorder traversal of
+  the production parse tree verifies minimum and maximum depth and coverage
+  of every declared rule. Coverage requires a printable, non-whitespace token
+  descendant; lexical rules use their own token. Epsilon, ignored text,
+  whitespace-only leaves, and discarded ambiguous derivations do not count.
+  Coverage applies separately to every requested case and covers named rules,
+  not every alternative.
 - A request-local `Random` controls both alternative selection and Exrex 0.12.0
   sampling. Equal seeds reproduce full batches with equal grammar, options
   and dependency versions.
@@ -58,6 +78,8 @@ syntax rejections.
 | Diagnostic code | Condition |
 | --- | --- |
 | `generation.max_depth` | The start requires more rule levels than requested. |
+| `generation.depth_verification` | The parsed tree or selected production cannot satisfy the capped depth requirement. |
+| `generation.rule_coverage` | A declared rule cannot produce visible text in the selected start/depth, or bounded attempts fail visible coverage. |
 | `generation.expansion_limit`, `generation.token_limit`, `generation.character_limit`, `generation.regex_work_limit` | The candidate exceeds a named resource budget. |
 | `generation.unsupported_regex` | Preflight or Exrex cannot handle the selected lexical pattern. |
 | `generation.invalid_lexeme` | Exrex returns an empty or nonmatching value. |
@@ -89,9 +111,30 @@ lexical starts, allocator bounds, an unsupported regex accepted by the parser,
 keyword collisions, ignored patterns, significant whitespace and rejected
 batches.
 
-## Deferred work
+## Depth and coverage extension verification
 
-I1 owns CLI and REPL output formatting, status handling and command dispatch.
-Q1 owns integrated acceptance and distribution verification. Concurrent
-generation falls outside the current single-threaded design. The G1 handoff
-has no unresolved check failures.
+Behavioral tests check recursive depth diversity, exact minimum/maximum bounds,
+capping oversized requests for finite and lexical-start grammars, nullable rule
+coverage, per-case coverage of every example rule, seeded reproducibility,
+unreachable and unproductive rules, incompatible alternatives, whitespace-only
+rules, ignored text, and ambiguity resolution. CLI and REPL tests verify the
+same generation controls and short aliases through production generation.
+
+The extension checks ran in the project `.venv` on Python 3.12.3:
+
+| Command | Result |
+| --- | --- |
+| `python -m pytest` | 529 passed, including 61 generator cases |
+| `python -m mypy` | Strict check passed for 26 source files |
+| `python -m ruff check .` | Passed |
+| `python -m ruff format --check .` | Passed, 48 files |
+
+A separate production run generated and verified 60 all-rules C-like cases
+across 20 seeds. The extension has no unresolved check failures.
+
+## Limits outside the delivered behavior
+
+Generation uses at most 100 candidate attempts per case. Coverage guidance does
+not exhaustively search all derivations. A feasible request can exhaust attempts
+because of lexer conflicts, ambiguity, resource limits, or randomized choices.
+Concurrent generation remains outside the single-threaded design.

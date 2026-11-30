@@ -1,0 +1,29 @@
+
+<ident> ::= /[a-zA-Z_][a-zA-Z_0-9]*/
+
+<integer> ::= /[0-9]+/
+
+
+<type> ::= "int" |  "void"
+
+<param> ::= <type> <ident>
+
+<params> ::= <param> <params_tail> | E
+
+<params_tail> ::= "," <param> <params_tail> | E
+
+<external> ::= <type> <ident> <external_tail>
+
+<external_tail> ::= "=" <expression> ";" | "(" <params> ")" <function_tail> | ";"
+
+<local_declaration> ::= <type> <ident> <local_tail>
+
+<local_tail> ::= ";" | "=" <expression> ";"
+
+<function_tail> ::= <block> | ";"
+
+<expression> ::= <ident> | <integer>
+
+<block> ::= "{"  "}"
+
+<program> ::= <external> <program> | E

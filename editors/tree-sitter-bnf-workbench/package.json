@@ -1,0 +1,16 @@
+{
+  "name": "tree-sitter-bnf-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Tree-sitter grammar for BNF Workbench",
+  "scripts": {
+    "generate": "tree-sitter generate --abi 14",
+    "test": "tree-sitter test"
+  },
+  "devDependencies": {
+    "tree-sitter-cli": "0.27.2"
+  },
+  "allowScripts": {
+    "tree-sitter-cli@0.27.2": true
+  }
+}

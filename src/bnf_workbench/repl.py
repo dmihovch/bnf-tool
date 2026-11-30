@@ -6,6 +6,7 @@ See ``docs/implementation/completed/repl.md`` for stale-revision and submission 
 
 from __future__ import annotations
 
+import argparse
 import sys
 from dataclasses import dataclass
 from hashlib import sha256
@@ -15,6 +16,7 @@ from prompt_toolkit import PromptSession
 from prompt_toolkit.history import InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings, KeyPressEvent
 
+from bnf_workbench.arguments import GenerationArguments, add_generation_arguments
 from bnf_workbench.diagnostics import (
     Diagnostic,
     DiagnosticCategory,
@@ -25,22 +27,36 @@ from bnf_workbench.diagnostics import (
     OperationalError,
     format_diagnostic,
 )
-from bnf_workbench.generator import GenerationOptions, generate_inputs
+from bnf_workbench.generator import DEFAULT_MAX_DEPTH, GenerationOptions, generate_inputs
 from bnf_workbench.grammar import Grammar, validate_grammar
 from bnf_workbench.grammar_parser import parse_grammar
 from bnf_workbench.parser import CompiledParser, compile_parser
 from bnf_workbench.source import SourceText
 from bnf_workbench.tree import format_tree
 
-_HELP = """Enter submits the buffer. Alt+Enter inserts a newline.
+_HELP = f"""Enter submits the buffer. Alt+Enter inserts a newline.
 Ctrl+C discards the edit. Ctrl+D exits.
-:help        Show commands and key bindings.
-:start RULE  Select a start rule from the current grammar file.
-:reload      Reload the grammar file.
-:rules       List the active grammar's rules.
-:tree        Toggle concrete parse tree display.
-:generate [N]  Generate verified inputs, with a default count of one.
-:quit        Exit the session."""
+:help (:h)        Show commands and key bindings.
+:start (:s) RULE  Select a start rule from the current grammar file.
+:reload (:r)      Reload the grammar file.
+:rules (:rl)      List the active grammar's rules.
+:tree (:t)        Toggle concrete parse tree display.
+:generate [N] [OPTIONS] (:g)  Generate verified inputs; default count: one.
+  -n, --count N      Number of cases.
+  -d, --max-depth N  Maximum rule depth (default: {DEFAULT_MAX_DEPTH}).
+  -m, --min-depth N  Minimum depth, capped at the deepest possible derivation.
+  -s, --seed N       Reproduce a batch.
+  -a, --all-rules    Cover every rule with visible text in each case.
+:quit (:q)        Exit the session."""
+_COMMAND_ALIASES = {
+    ":h": ":help",
+    ":s": ":start",
+    ":r": ":reload",
+    ":rl": ":rules",
+    ":t": ":tree",
+    ":g": ":generate",
+    ":q": ":quit",
+}
 _START_FAILURES = {"grammar.invalid_start", "grammar.nonproductive_start"}
 
 
@@ -163,11 +179,28 @@ def _refresh_session(session: SessionState, *, force: bool = False) -> ReloadRes
 def _generate_submission(session: SessionState, arguments: list[str]) -> None:
     """Generate a complete batch from the current grammar revision."""
     try:
-        if len(arguments) > 1:
+        argument_parser = argparse.ArgumentParser(
+            add_help=False, exit_on_error=False, allow_abbrev=False
+        )
+        add_generation_arguments(argument_parser, positional_count=True)
+        parsed, unknown = argument_parser.parse_known_args(
+            arguments, namespace=GenerationArguments()
+        )
+        if unknown:
             raise ValueError
-        options = GenerationOptions(count=int(arguments[0])) if arguments else GenerationOptions()
-    except ValueError:
-        print("Usage: :generate [N] (N must be a positive integer).", file=sys.stderr)
+        options = GenerationOptions(
+            count=parsed.positional_count if parsed.positional_count is not None else parsed.count,
+            max_depth=parsed.max_depth,
+            min_depth=parsed.min_depth,
+            seed=parsed.seed,
+            all_rules=parsed.all_rules,
+        )
+    except (argparse.ArgumentError, ValueError):
+        print(
+            "Usage: :generate [N] [-n N] [-d N] [-m N] [-s N] [-a] "
+            "(counts and depths must be positive integers).",
+            file=sys.stderr,
+        )
         return
 
     result = _refresh_session(session)
@@ -190,7 +223,10 @@ def execute_command(session: SessionState, command: str) -> bool:
     Only :quit returns False. Invalid commands emit a diagnostic and preserve
     usable session state. Source submissions must not call this function.
     """
-    match command.split():
+    parts = command.split()
+    if parts:
+        parts[0] = _COMMAND_ALIASES.get(parts[0], parts[0])
+    match parts:
         case [":quit"]:
             return False
         case [":help"]:
