@@ -22,10 +22,10 @@ from bnf_workbench.diagnostics import (
 from bnf_workbench.generator import GenerationOptions, generate_inputs, serialize_tokens
 from bnf_workbench.grammar import LexicalRule, WhitespaceMode, validate_grammar
 from bnf_workbench.grammar_parser import load_grammar, parse_grammar
-from bnf_workbench.lexer import compile_lexer
+from bnf_workbench.lexer import LexicalCategory, compile_lexer
 from bnf_workbench.parser import CompiledParser, ParseResult, compile_parser
 from bnf_workbench.source import SourceText
-from bnf_workbench.tree import EpsilonNode, RuleNode, TokenNode
+from bnf_workbench.tree import EpsilonNode, ParseTree, RuleNode, TokenNode
 
 _EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -41,8 +41,9 @@ def _expand(grammar: str, *, max_depth: int, seed: int = 0) -> tuple[str, ...]:
 
     return generator._expand_candidate(
         rules[validated.start_symbol],
-        rules,
-        minimum_depths,
+        generator._ExpansionAnalysis(
+            rules, minimum_depths, {name: 1 << index for index, name in enumerate(rules)}, {}
+        ),
         GenerationOptions(max_depth=max_depth),
         validated.grammar.whitespace,
         Random(seed),
@@ -67,6 +68,26 @@ def _compile(grammar: str, *, start: str | None = None) -> CompiledParser:
     return compile_parser(validate_grammar(parse_grammar(SourceText(grammar)), start_symbol=start))
 
 
+def _assert_visible_rules(tree: ParseTree, expected: set[str]) -> None:
+    """Check named occurrences against their parsed source text."""
+    visible: set[str] = set()
+    pending = [tree]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, RuleNode):
+            source = node.span.source.text[node.span.start.offset : node.span.end.offset]
+            if any(character.isprintable() and not character.isspace() for character in source):
+                visible.add(node.name)
+            pending.extend(node.children)
+        elif isinstance(node, TokenNode) and isinstance(node.token.category, LexicalCategory):
+            if any(
+                character.isprintable() and not character.isspace()
+                for character in node.token.lexeme
+            ):
+                visible.add(node.token.category.rule_name)
+    assert visible == expected
+
+
 @pytest.mark.parametrize(
     ("lexemes", "whitespace", "expected"),
     [
@@ -82,15 +103,15 @@ def test_serialization_preserves_lexeme_interiors(
     assert serialize_tokens(lexemes, whitespace) == expected
 
 
-def test_expansion_filters_unproductive_and_too_deep_alternatives_in_order() -> None:
+def test_expansion_filters_unproductive_and_too_deep_alternatives() -> None:
     grammar = (
         '<start> ::= <loop> | "one" | <child> | "two" | E\n<child> ::= "three"\n<loop> ::= <loop>\n'
     )
     shallow_choices = [("one",), ("two",), ()]
     deep_choices = [("one",), ("three",), ("two",), ()]
     for seed in range(20):
-        assert _expand(grammar, max_depth=1, seed=seed) == Random(seed).choice(shallow_choices)
-        assert _expand(grammar, max_depth=2, seed=seed) == Random(seed).choice(deep_choices)
+        assert _expand(grammar, max_depth=1, seed=seed) in shallow_choices
+        assert _expand(grammar, max_depth=2, seed=seed) in deep_choices
 
 
 def test_expansion_uses_a_work_stack_beyond_python_recursion_depth() -> None:
@@ -105,6 +126,16 @@ def test_expansion_budget_counts_rules_that_emit_no_tokens(monkeypatch: pytest.M
     grammar = "<start> ::= <empty> <empty> <empty>\n<empty> ::= E"
     with pytest.raises(GenerationError) as failure:
         _expand(grammar, max_depth=2)
+    assert failure.value.diagnostic.code == "generation.expansion_limit"
+
+
+def test_start_depth_beyond_the_expansion_budget_fails_before_sampling(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    parser = _compile('<start> ::= <child>\n<child> ::= "x"')
+    monkeypatch.setattr(generator, "_MAX_EXPANSIONS", 1)
+    with pytest.raises(GenerationError) as failure:
+        generate_inputs(parser, GenerationOptions(seed=3))
     assert failure.value.diagnostic.code == "generation.expansion_limit"
 
 
@@ -411,3 +442,104 @@ def test_generated_examples_reparse(grammar_name: str) -> None:
     assert len(set(batch)) > 1
     for sample in batch:
         assert parser.parse(SourceText(sample)).source.text == sample
+
+
+def test_default_depth_explores_recursive_paths_with_seeded_variety() -> None:
+    parser = _compile('<start> ::= "x" <start> | "end"')
+    batch = generate_inputs(parser, GenerationOptions(count=40, seed=42))
+    depths = [len(parser.parse(SourceText(sample)).tokens) for sample in batch]
+    assert all(15 <= depth <= 30 for depth in depths)
+    assert len(set(depths)) >= 10
+    assert len({sample for sample in batch}) >= 10
+
+
+@pytest.mark.parametrize(("minimum", "maximum"), [(7, 12), (12, 12), (100, 12)])
+def test_minimum_depth_is_verified_and_capped_by_the_maximum(minimum: int, maximum: int) -> None:
+    parser = _compile('<start> ::= "x" <start> | "end"')
+    batch = generate_inputs(
+        parser, GenerationOptions(count=15, min_depth=minimum, max_depth=maximum, seed=42)
+    )
+    for sample in batch:
+        depth = len(parser.parse(SourceText(sample)).tokens)
+        assert min(minimum, maximum) <= depth <= maximum
+
+
+def test_oversized_depth_requests_cap_at_the_longest_finite_derivation() -> None:
+    parser = _compile(
+        '<start> ::= "short" | "(" <middle> ")"\n<middle> ::= "[" <leaf> "]"\n<leaf> ::= "long"'
+    )
+    assert (
+        generate_inputs(
+            parser, GenerationOptions(count=3, min_depth=10**12, max_depth=10**12, seed=42)
+        )
+        == ("( [ long ] )",) * 3
+    )
+
+
+@pytest.mark.parametrize("grammar", ["<start> ::= E", '<start> ::= "x"'])
+def test_oversized_minimum_accepts_depth_one_grammars(grammar: str) -> None:
+    parser = _compile(grammar)
+    (sample,) = generate_inputs(parser, GenerationOptions(min_depth=100, seed=2))
+    assert parser.parse(SourceText(sample)).start_symbol == "start"
+
+
+@pytest.mark.parametrize("grammar_name", ["arithmetic.bnf", "declarations.bnf", "simple_c.bnf"])
+def test_every_generated_case_covers_every_rule_with_visible_text(grammar_name: str) -> None:
+    parser = compile_parser(validate_grammar(load_grammar(_EXAMPLES / grammar_name)))
+    options = GenerationOptions(count=5, all_rules=True, seed=42)
+    batch = generate_inputs(parser, options)
+    assert batch == generate_inputs(parser, options)
+    assert len(set(batch)) > 1
+    for sample in batch:
+        _assert_visible_rules(
+            parser.parse(SourceText(sample)).tree,
+            {rule.name for rule in parser.grammar.grammar.rules},
+        )
+
+
+def test_all_rules_exercises_nullable_rules_with_nonempty_expansions() -> None:
+    parser = _compile("<start> ::= <items>\n<items> ::= <word> <items> | E\n<word> ::= /[abc]/")
+    for sample in generate_inputs(parser, GenerationOptions(count=10, all_rules=True, seed=3)):
+        _assert_visible_rules(parser.parse(SourceText(sample)).tree, {"start", "items", "word"})
+
+
+@pytest.mark.parametrize(
+    ("grammar", "missing"),
+    [
+        ('<start> ::= "x"\n<unused> ::= "y"', "unused"),
+        ('<start> ::= <empty> "x"\n<empty> ::= E', "empty"),
+        ('%whitespace significant\n<start> ::= <space> "x"\n<space> ::= " "', "space"),
+        ('<start> ::= <loop> | "x"\n<loop> ::= <loop>', "loop"),
+        ('<start> ::= <left> | <right>\n<left> ::= "x"\n<right> ::= "y"', "Missing rules"),
+        ('%whitespace significant\n<start> ::= <space> "x"\n<space> ::= /\\t/', "space"),
+    ],
+)
+def test_all_rules_reports_impossible_visible_coverage(grammar: str, missing: str) -> None:
+    parser = _compile(grammar)
+    with pytest.raises(GenerationError) as failure:
+        generate_inputs(parser, GenerationOptions(all_rules=True, seed=3))
+    assert failure.value.diagnostic.code == "generation.rule_coverage"
+    assert missing in failure.value.diagnostic.message
+    assert failure.value.diagnostic.span is not None
+    assert failure.value.diagnostic.span.source == parser.grammar.grammar.source
+
+
+def test_all_rules_does_not_count_a_discarded_ambiguous_derivation() -> None:
+    parser = _compile('<start> ::= <shallow> | <deep>\n<shallow> ::= "x"\n<deep> ::= <shallow>')
+    with pytest.raises(GenerationError, match="Missing rules: <deep>"):
+        generate_inputs(parser, GenerationOptions(all_rules=True, seed=3))
+
+
+def test_visible_coverage_ignores_nonterminal_spans_containing_ignored_text() -> None:
+    parser = _compile(
+        '%whitespace significant\n%ignore /ghost/\n<start> ::= <space> "x"\n'
+        '<space> ::= "\\t" <empty> "\\n"\n<empty> ::= E'
+    )
+    parsed = parser.parse(SourceText("\tghost\nx"))
+    assert generator._tree_properties(parsed.tree) == (3, {"start"})
+
+
+def test_all_rules_accepts_a_visible_lexical_start_and_caps_depth() -> None:
+    parser = _compile("<word> ::= /[a-c]+/", start="word")
+    (sample,) = generate_inputs(parser, GenerationOptions(min_depth=100, all_rules=True, seed=3))
+    _assert_visible_rules(parser.parse(SourceText(sample)).tree, {"word"})

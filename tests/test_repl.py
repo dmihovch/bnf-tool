@@ -295,7 +295,10 @@ def test_initial_failure_propagates_before_starting_the_prompt(
     assert capsys.readouterr().out == ""
 
 
-@pytest.mark.parametrize("arguments", ["0", "-2", "1.5", "three", "1 2"])
+@pytest.mark.parametrize(
+    "arguments",
+    ["0", "-2", "1.5", "three", "1 2", "-d 0", "-m -1", "-s text", "--wrong", "2 -n 3"],
+)
 def test_generate_rejects_invalid_counts_before_querying_the_revision(
     grammar_path: Path, arguments: str, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -307,7 +310,10 @@ def test_generate_rejects_invalid_counts_before_querying_the_revision(
 
     captured = capsys.readouterr()
     assert captured.out == ""
-    assert captured.err == "Usage: :generate [N] (N must be a positive integer).\n"
+    assert captured.err == (
+        "Usage: :generate [N] [-n N] [-d N] [-m N] [-s N] [-a] "
+        "(counts and depths must be positive integers).\n"
+    )
     assert session.parser is original
 
 
@@ -394,4 +400,70 @@ def test_prompt_can_generate_between_source_submissions(
     captured = capsys.readouterr()
     assert ":generate [N]" in captured.out
     assert captured.out.endswith("VALID\nx\n\nx\nVALID\n")
+    assert captured.err == ""
+
+
+@pytest.mark.parametrize(
+    ("full", "alias"),
+    [
+        (":help", ":h"),
+        (":start S", ":s S"),
+        (":reload", ":r"),
+        (":rules", ":rl"),
+        (":tree", ":t"),
+        (":quit", ":q"),
+    ],
+)
+def test_command_aliases_match_output_and_session_state(
+    grammar_path: Path, full: str, alias: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    full_session = _session(grammar_path)
+    alias_session = _session(grammar_path)
+    full_result = execute_command(full_session, full)
+    full_output = capsys.readouterr()
+    alias_result = execute_command(alias_session, alias)
+    alias_output = capsys.readouterr()
+    assert full_result == alias_result
+    assert full_output == alias_output
+    assert full_session.is_tree_enabled == alias_session.is_tree_enabled
+    assert full_session.parser.grammar == alias_session.parser.grammar
+
+
+@pytest.mark.parametrize(
+    "command", [":g 2 -d 100 -m 100 -s 42 -a", ":g -n 2 -d 100 -m 100 -s 42 -a"]
+)
+def test_interactive_generation_accepts_the_cli_controls_and_caps_depth(
+    tmp_path: Path, command: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "generation.bnf"
+    path.write_text("<S> ::= <Word>\n<Word> ::= /[abc]{3}/\n", encoding="utf-8")
+    session = _session(path)
+    assert execute_command(
+        session, ":generate --count 2 --max-depth 100 --min-depth 100 --seed 42 --all-rules"
+    )
+    full_output = capsys.readouterr()
+    assert execute_command(session, command)
+    short_output = capsys.readouterr()
+    assert full_output == short_output
+    assert short_output.err == ""
+    samples = short_output.out.removesuffix("\n").split("\n\n")
+    assert len(samples) == 2
+    for sample in samples:
+        result = session.parser.parse(SourceText(sample))
+        assert isinstance(result.tree, RuleNode)
+        assert result.tree.name == "S"
+        assert len(result.tokens) == 1
+
+
+def test_prompt_shorthand_works_in_one_live_session(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    grammar_path = tmp_path / "shorthand.bnf"
+    grammar_path.write_text('<S> ::= "x"\n', encoding="utf-8")
+    _run_interactive(grammar_path, b":h\r:rl\r:t\rx\r:g 2 -d 100 -m 100 -s 42 -a\r:q\r")
+    captured = capsys.readouterr()
+    assert ":generate [N] [OPTIONS] (:g)" in captured.out
+    assert "Parse tree display enabled." in captured.out
+    assert "VALID" in captured.out
+    assert captured.out.endswith("x\n\nx\n")
     assert captured.err == ""

@@ -3,6 +3,18 @@ include USAGE.md
 include AGENTS.md
 include completed/IMPLEMENTATION_PLAN.md
 include requirements-dev.lock
+include install.sh
 recursive-include docs *.md
 recursive-include examples *.bnf *.c
 recursive-include tests *.py
+include editors/tree-sitter-bnf-workbench/Makefile
+include editors/tree-sitter-bnf-workbench/README.md
+include editors/tree-sitter-bnf-workbench/grammar.js
+include editors/tree-sitter-bnf-workbench/package*.json
+include editors/tree-sitter-bnf-workbench/tree-sitter.json
+recursive-include editors/tree-sitter-bnf-workbench/src *.c *.h *.json
+recursive-include editors/tree-sitter-bnf-workbench/lua *.lua
+recursive-include editors/tree-sitter-bnf-workbench/plugin *.lua
+recursive-include editors/tree-sitter-bnf-workbench/ftplugin *.lua
+recursive-include editors/tree-sitter-bnf-workbench/queries *.scm
+recursive-include editors/tree-sitter-bnf-workbench/test *.lua *.txt

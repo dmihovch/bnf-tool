@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import TextIO
 
 from bnf_workbench import __version__
+from bnf_workbench.arguments import GenerationArguments, add_generation_arguments
 from bnf_workbench.diagnostics import (
     Diagnostic,
     DiagnosticCategory,
@@ -23,12 +24,7 @@ from bnf_workbench.diagnostics import (
     WorkbenchError,
     format_diagnostic,
 )
-from bnf_workbench.generator import (
-    DEFAULT_COUNT,
-    DEFAULT_MAX_DEPTH,
-    GenerationOptions,
-    generate_inputs,
-)
+from bnf_workbench.generator import GenerationOptions, generate_inputs
 from bnf_workbench.grammar import SyntacticRule, validate_grammar
 from bnf_workbench.grammar_parser import load_grammar
 from bnf_workbench.parser import CompiledParser, ParseResult, compile_parser
@@ -46,7 +42,7 @@ class ExitStatus(IntEnum):
     OPERATION_FAILED = 3
 
 
-class CommandArguments(argparse.Namespace):
+class CommandArguments(GenerationArguments):
     """Typed destinations populated exclusively by build_argument_parser."""
 
     command: str
@@ -54,20 +50,6 @@ class CommandArguments(argparse.Namespace):
     start_symbol: str | None
     input_path: Path | None
     input_text: str | None
-    count: int
-    seed: int | None
-    max_depth: int
-
-
-def _positive_integer(value: str) -> int:
-    """Parse a positive count or depth with argparse usage-error semantics."""
-    try:
-        number = int(value)
-    except ValueError as error:
-        raise argparse.ArgumentTypeError("must be a positive integer") from error
-    if number < 1:
-        raise argparse.ArgumentTypeError("must be a positive integer")
-    return number
 
 
 def build_argument_parser() -> argparse.ArgumentParser:
@@ -75,39 +57,36 @@ def build_argument_parser() -> argparse.ArgumentParser:
     argument_parser = argparse.ArgumentParser(
         prog="bnf",
         description="Write, validate, test, and generate traditional BNF inputs.",
+        allow_abbrev=False,
     )
-    argument_parser.add_argument("--version", action="version", version=f"bnf {__version__}")
+    argument_parser.add_argument("-v", "--version", action="version", version=f"bnf {__version__}")
     argument_parser.set_defaults(
         start_symbol=None,
         input_path=None,
         input_text=None,
-        count=DEFAULT_COUNT,
-        seed=None,
-        max_depth=DEFAULT_MAX_DEPTH,
     )
     commands = argument_parser.add_subparsers(dest="command", required=True)
-    descriptions: tuple[tuple[str, str], ...] = (
-        ("check", "Validate a grammar definition."),
-        ("test", "Test a file, a string, stdin, or interactive input."),
-        ("generate", "Generate inputs verified against a grammar."),
-        ("tree", "Display a concrete parse tree."),
+    descriptions: tuple[tuple[str, str, str], ...] = (
+        ("check", "c", "Validate a grammar definition."),
+        ("test", "t", "Test a file, a string, stdin, or interactive input."),
+        ("generate", "g", "Generate inputs verified against a grammar."),
+        ("tree", "tr", "Display a concrete parse tree."),
     )
-    for command, description in descriptions:
-        subcommand = commands.add_parser(command, help=description, description=description)
+    for command, alias, description in descriptions:
+        subcommand = commands.add_parser(
+            command, aliases=[alias], help=description, description=description, allow_abbrev=False
+        )
+        subcommand.set_defaults(command=command)
         subcommand.add_argument("grammar_path", type=Path, metavar="GRAMMAR")
-        subcommand.add_argument("--start", dest="start_symbol", metavar="RULE")
+        subcommand.add_argument("-r", "--start", dest="start_symbol", metavar="RULE")
         if command in {"test", "tree"}:
             inputs = subcommand.add_mutually_exclusive_group(required=command == "tree")
             inputs.add_argument(
                 "input_path", type=Path, nargs="?", metavar="INPUT", help="File, or - for stdin."
             )
-            inputs.add_argument("--string", dest="input_text", metavar="TEXT")
+            inputs.add_argument("-i", "--string", dest="input_text", metavar="TEXT")
         if command == "generate":
-            subcommand.add_argument("--count", type=_positive_integer, default=DEFAULT_COUNT)
-            subcommand.add_argument("--seed", type=int)
-            subcommand.add_argument(
-                "--max-depth", type=_positive_integer, default=DEFAULT_MAX_DEPTH
-            )
+            add_generation_arguments(subcommand)
     return argument_parser
 
 
@@ -288,6 +267,8 @@ def _dispatch(arguments: Sequence[str] | None) -> ExitStatus:
                     count=parsed_arguments.count,
                     max_depth=parsed_arguments.max_depth,
                     seed=parsed_arguments.seed,
+                    min_depth=parsed_arguments.min_depth,
+                    all_rules=parsed_arguments.all_rules,
                 )
                 return run_generate(
                     parsed_arguments.grammar_path,

@@ -1,0 +1,187 @@
+==================
+Mixed rules and forward references
+==================
+<Root> ::= <identifier> <tail>
+<tail> ::= ";" | ε
+<identifier> ::= /[a-z_][a-z_0-9]*/
+---
+
+(source_file
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (reference
+          (rule_name))
+        (reference
+          (rule_name)))))
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (literal))
+      (alternative
+        (epsilon))))
+  (lexical_rule
+    (rule_name)
+    (regex)))
+
+==================
+Same-line definitions and case-sensitive names
+==================
+<_id> ::= /[a-z]+/ <Root> ::= <_id> <root> <root> ::= E <Root> ::= "x"
+---
+
+(source_file
+  (lexical_rule
+    (rule_name)
+    (regex))
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (reference
+          (rule_name))
+        (reference
+          (rule_name)))))
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (epsilon))))
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (literal)))))
+
+==================
+Multiline heads and alternatives
+==================
+<Expr_1>
+  ::= "λ" # fake definition <fake> ::= /no/
+  <term-with-hyphen>
+  | <Expr_1> '+' <term-with-hyphen>
+  | E
+<term-with-hyphen>
+  ::= /[0-9]+/
+---
+
+(source_file
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (literal)
+        (comment)
+        (reference
+          (rule_name)))
+      (alternative
+        (reference
+          (rule_name))
+        (literal)
+        (reference
+          (rule_name)))
+      (alternative
+        (epsilon))))
+  (lexical_rule
+    (rule_name)
+    (regex)))
+
+==================
+Epsilon and quoted epsilon
+==================
+<root> ::= E | ε | "E" | 'ε'
+---
+
+(source_file
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (epsilon))
+      (alternative
+        (epsilon))
+      (alternative
+        (literal))
+      (alternative
+        (literal)))))
+
+==================
+Directives and comments shielding syntax
+==================
+# <comment> ::= /[a-z]+/
+  %whitespace significant # ignored text | E
+%ignore /[ \t]+/
+%ignore /#[^\r\n]*/
+<root> ::= "# <fake> ::= | /" <word>
+<word> ::= /[#<>|%]+/
+---
+
+(source_file
+  (comment)
+  (whitespace_directive)
+  (comment)
+  (ignore_directive
+    (regex))
+  (ignore_directive
+    (regex))
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (literal)
+        (reference
+          (rule_name)))))
+  (lexical_rule
+    (rule_name)
+    (regex)))
+
+==================
+Escaped delimiters and backslashes
+==================
+<root> ::= "\n\t\r\\\"\'" '\n\t\r\\\"\'' '/' "::="
+<slash> ::= /a\/b[\/]/
+<backslash> ::= /\\/ <next> ::= /a\\\/b/
+---
+
+(source_file
+  (syntactic_rule
+    (rule_name)
+    (alternatives
+      (alternative
+        (literal)
+        (literal)
+        (literal)
+        (literal))))
+  (lexical_rule
+    (rule_name)
+    (regex))
+  (lexical_rule
+    (rule_name)
+    (regex))
+  (lexical_rule
+    (rule_name)
+    (regex)))
+
+==================
+Empty regex is structurally lexical
+==================
+%ignore //
+<empty> ::= //
+---
+
+(source_file
+  (ignore_directive
+    (regex))
+  (lexical_rule
+    (rule_name)
+    (regex)))
+
+==================
+Empty grammar
+==================
+
+---
+
+(source_file)
